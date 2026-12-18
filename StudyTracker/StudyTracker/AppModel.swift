@@ -17,6 +17,8 @@ final class AppModel {
 
     /// Shared composition root when bootstrap succeeded.
     let environment: AppEnvironment?
+    /// In-panel debug log (toggle + recent lines).
+    let debugLog: DebugLogStore
     /// Non-nil when the database (or other live wiring) failed at launch.
     private(set) var bootstrapError: String?
     /// Latest engine snapshot for the panel and menu-bar title.
@@ -41,8 +43,9 @@ final class AppModel {
     private let logger = Logger(subsystem: "tofulati.StudyTracker", category: "AppModel")
 
     /// Creates an app model with a live composition root.
-    init(environment: AppEnvironment) {
+    init(environment: AppEnvironment, debugLog: DebugLogStore) {
         self.environment = environment
+        self.debugLog = debugLog
         self.bootstrapError = nil
         self.timing = Self.loadTiming()
         goalDraft = UserDefaults.standard.string(forKey: Self.lastGoalKey) ?? ""
@@ -52,6 +55,7 @@ final class AppModel {
     /// Creates an app model that only surfaces a bootstrap failure.
     init(bootstrapError: String) {
         self.environment = nil
+        self.debugLog = DebugLogStore()
         self.bootstrapError = bootstrapError
         self.accessibilityTrusted = false
         self.timing = .productionDefaults
@@ -59,8 +63,12 @@ final class AppModel {
 
     /// Opens the live environment, or returns a model that shows the error in the menu.
     static func live() -> AppModel {
+        let debugLog = DebugLogStore()
         do {
-            return AppModel(environment: try AppEnvironment.live())
+            return AppModel(
+                environment: try AppEnvironment.live(debugLog: debugLog),
+                debugLog: debugLog
+            )
         } catch {
             return AppModel(bootstrapError: String(describing: error))
         }
@@ -145,9 +153,12 @@ final class AppModel {
             statusMessage = nil
             startTickLoop()
             logger.info("Started session \(next.sessionID ?? -1, privacy: .public)")
+            debugLog.append(
+                "session start id=\(next.sessionID.map(String.init) ?? "?") goal=\(trimmed)")
         } catch {
             statusMessage = "Start failed: \(error.localizedDescription)"
             logger.error("startSession failed: \(String(describing: error), privacy: .public)")
+            debugLog.append("session start failed: \(error.localizedDescription)")
         }
     }
 
@@ -170,6 +181,7 @@ final class AppModel {
     func endSession() async {
         await mutateEngine { try await $0.endSession() }
         stopTickLoop()
+        debugLog.append("session ended")
     }
 
     /// Ends any active session before quit.

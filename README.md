@@ -63,6 +63,12 @@ Thin Xcode app target + one local Swift package. Library targets depend on `Stud
 
 **Project:** `StudyTracker/StudyTracker.xcodeproj` (scheme `StudyTracker` must stay shared for CI). Run from Xcode or `open` the built `.app`; do not launch the inner binary from Terminal (TCC attribution).
 
+**Logs.** Menu-bar Settings → **Debug log** mirrors recent ingest/session lines in the panel. System `os.Logger` output (including `debug` titles):
+
+```bash
+log stream --predicate 'subsystem == "tofulati.StudyTracker"' --level debug
+```
+
 ```bash
 ./scripts/check.sh                 # full gate
 ./scripts/check.sh --no-build      # faster loop (skips xcodebuild)
