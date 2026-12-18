@@ -20,7 +20,8 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out repository
+        uses: actions/checkout@v7
       - name: Install ShellCheck
         run: brew install shellcheck
       - name: ShellCheck
@@ -31,7 +32,8 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out repository
+        uses: actions/checkout@v7
       - name: Show toolchain
         run: |
           sw_vers
@@ -45,7 +47,8 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out repository
+        uses: actions/checkout@v7
       - name: Format lint
         run: |
           swift format --version
@@ -56,7 +59,8 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out repository
+        uses: actions/checkout@v7
       - name: Install SwiftLint
         run: brew install swiftlint
       - name: SwiftLint
@@ -67,7 +71,8 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out repository
+        uses: actions/checkout@v7
       - name: Boundary check
         run: ./scripts/check.sh boundaries
 
@@ -76,7 +81,8 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out repository
+        uses: actions/checkout@v7
       - name: Show toolchain
         run: |
           sw_vers
@@ -101,7 +107,8 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out repository
+        uses: actions/checkout@v7
       - name: Show toolchain
         run: |
           sw_vers
