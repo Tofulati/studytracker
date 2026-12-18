@@ -1,0 +1,13 @@
+---
+description: GRDB and SQLite rules for StudyStorage
+globs: StudyTrackerKit/Sources/StudyStorage/**/*.swift
+alwaysApply: false
+---
+
+# StudyStorage / GRDB
+
+- This is the only target that imports GRDB.
+- All SQL uses bound arguments — never string interpolation of user or page text.
+- Schema changes are new numbered migrations (`001_init`, `002_...`). Never edit an old migration.
+- Timestamps are Unix seconds in UTC at the database boundary. Durations are computed, never stored.
+- Database tests use an in-memory GRDB `DatabaseQueue` and run real migrations.

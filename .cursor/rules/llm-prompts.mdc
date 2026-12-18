@@ -1,0 +1,13 @@
+---
+description: Ollama and prompt rules for StudyLLM
+globs: StudyTrackerKit/Sources/StudyLLM/**/*.swift
+alwaysApply: false
+---
+
+# StudyLLM
+
+- All prompt text lives in `Prompts.swift` only. Do not scatter prompt strings.
+- Network calls go only to the configured Ollama URL on localhost.
+- Never run LLM work on the main actor.
+- Delimit untrusted titles/URLs in prompts; validate model output against a strict schema.
+- Prefer Apple `URLSession` behind `OllamaChatting` unless a dependency is explicitly approved.

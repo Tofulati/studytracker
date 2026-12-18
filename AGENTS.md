@@ -43,6 +43,7 @@ Run these from the repository root. Project and scheme names below are the inten
 | Format in place | `swift format --in-place --recursive StudyTrackerKit/Sources StudyTrackerKit/Tests StudyTracker` |
 | Format check | `swift format lint --strict --recursive StudyTrackerKit/Sources StudyTrackerKit/Tests StudyTracker` |
 | Lint | `swiftlint --strict` |
+| Shell scripts | `shellcheck -x scripts/check.sh .cursor/hooks/check-on-stop.sh` |
 | Build the app | `xcodebuild -project StudyTracker.xcodeproj -scheme StudyTracker -destination 'platform=macOS' build` |
 | Reset a permission for retesting | `tccutil reset Accessibility <bundle-id>` |
 
@@ -121,7 +122,7 @@ Adding any other dependency, or using an approved one in a new target, requires 
 
 ## Lint and style gate
 
-`./scripts/check.sh` runs, in order: `swift format lint --strict`, `swiftlint --strict`, the import boundary check, `swift test`, and the app build. All must pass before a task is done. If `swift-format` and SwiftLint disagree, `swift-format` wins and the conflicting SwiftLint rule is disabled in `.swiftlint.yml` with a comment. Do not add `swiftlint:disable` comments to dodge warnings. Fix the code.
+`./scripts/check.sh` runs, in order: ShellCheck, `swift package resolve` (lockfile must not drift), `swift format lint --strict`, `swiftlint --strict`, the import boundary check, `swift test`, and the app build. GitHub Actions runs the same script on PRs and pushes to `main`. All must pass before a task is done. If `swift-format` and SwiftLint disagree, `swift-format` wins and the conflicting SwiftLint rule is disabled in `.swiftlint.yml` with a comment. Do not add `swiftlint:disable` comments to dodge warnings. Fix the code.
 
 ## When to ask
 

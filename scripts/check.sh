@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Runs every gate: format check, lint, import boundaries, unit tests, app build.
+# Runs every gate: shellcheck, package resolve, format, lint, import boundaries,
+# unit tests, app build. GitHub Actions runs this same script (CI=true disables
+# code signing on xcodebuild).
 # Usage: ./scripts/check.sh [--no-build]
 #   --no-build  skip the xcodebuild step for a faster inner loop (the full run is required before "done")
 set -euo pipefail
@@ -8,27 +10,55 @@ cd "$(dirname "$0")/.."
 PKG="StudyTrackerKit"
 SRC="$PKG/Sources"
 APP="StudyTracker"
-PROJECT="StudyTracker.xcodeproj"
 SCHEME="StudyTracker"
 BUILD=1
 [ "${1:-}" = "--no-build" ] && BUILD=0
+
+# Prefer the SPEC layout (project at repo root); fall back to the nested Xcode template path.
+if [ -d "StudyTracker.xcodeproj" ]; then
+  PROJECT="StudyTracker.xcodeproj"
+elif [ -d "StudyTracker/StudyTracker.xcodeproj" ]; then
+  PROJECT="StudyTracker/StudyTracker.xcodeproj"
+else
+  PROJECT="StudyTracker.xcodeproj"
+fi
 
 step() { printf '\n==> %s\n' "$1"; }
 need() { command -v "$1" >/dev/null 2>&1 || { echo "Missing tool: $1 ($2)"; exit 2; }; }
 
 need swift "install Xcode and its command line tools"
 need swiftlint "brew install swiftlint"
+need shellcheck "brew install shellcheck"
 [ "$BUILD" -eq 1 ] && need xcodebuild "install Xcode"
 
-# ---------------------------------------------------------------- 1. format
+# ----------------------------------------------------------- 0. shellcheck
+step "ShellCheck"
+shell_files=(scripts/check.sh)
+[ -f .cursor/hooks/check-on-stop.sh ] && shell_files+=(.cursor/hooks/check-on-stop.sh)
+shellcheck -x "${shell_files[@]}"
+
+# --------------------------------------------------------------- 1. deps
+# Resolve against the committed lockfile; fail if resolve rewrites it.
+step "Swift package resolve"
+swift package resolve --package-path "$PKG"
+if command -v git >/dev/null 2>&1 && [ -d .git ]; then
+  if ! git diff --quiet -- "$PKG/Package.resolved"; then
+    echo "Package.resolved changed after resolve. Commit the lockfile or restore it."
+    git diff -- "$PKG/Package.resolved"
+    exit 1
+  fi
+fi
+echo "OK"
+
+# ---------------------------------------------------------------- 2. format
 step "Format check (swift-format)"
 swift format lint --strict --recursive "$SRC" "$PKG/Tests" "$APP"
 
-# ----------------------------------------------------------------- 2. lint
+# ----------------------------------------------------------------- 3. lint
 step "Lint (SwiftLint)"
 swiftlint --strict
 
-# ------------------------------------------------------- 3. import boundaries
+# ------------------------------------------------------- 4. import boundaries
 # A text check, because SwiftPM may let a target import a module it only reaches
 # transitively. Limitation: a form like "import struct Foundation.URL" is flagged.
 step "Import boundaries"
@@ -71,18 +101,24 @@ if [ "$violations" -ne 0 ]; then
 fi
 echo "OK"
 
-# ---------------------------------------------------------------- 4. tests
+# ---------------------------------------------------------------- 5. tests
 step "Unit tests (swift test)"
 swift test --package-path "$PKG"
 
-# ---------------------------------------------------------------- 5. build
+# ---------------------------------------------------------------- 6. build
 if [ "$BUILD" -eq 1 ]; then
   step "App build (xcodebuild)"
   if [ ! -d "$PROJECT" ]; then
-    echo "Xcode project $PROJECT not found. Create it in Xcode (Phase 0), or run with --no-build."
+    echo "Xcode project not found at StudyTracker.xcodeproj or StudyTracker/StudyTracker.xcodeproj."
+    echo "Create it in Xcode (Phase 0), or run with --no-build."
     exit 1
   fi
-  xcodebuild -project "$PROJECT" -scheme "$SCHEME" -destination 'platform=macOS' -quiet build
+  # GitHub Actions sets CI=true and has no Apple Development identity.
+  build_args=(-project "$PROJECT" -scheme "$SCHEME" -destination 'platform=macOS' -quiet build)
+  if [ "${CI:-}" = "true" ]; then
+    build_args+=(CODE_SIGNING_ALLOWED=NO)
+  fi
+  xcodebuild "${build_args[@]}"
 fi
 
 printf '\nAll checks passed.\n'

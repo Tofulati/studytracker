@@ -1,0 +1,25 @@
+---
+description: Phase gate and hard project rules for Study Tracker
+alwaysApply: true
+---
+
+# Phase and hard rules
+
+Current phase is **0** (toolchain and skeleton). Do not implement later-phase features.
+
+Read `AGENTS.md` and `docs/SPEC.md` before changing code. If they disagree, `AGENTS.md` wins — flag the disagreement.
+
+## Hard rules
+
+- No network calls except to the configured Ollama URL (`localhost`).
+- Never log, store, or transmit keystrokes, screenshots, camera frames, or video.
+- Never update UI state off the main actor; never run LLM calls on it.
+- Do not skip phases or add unlisted features without asking.
+- Do not invent API names; verify in official docs when unsure.
+- Treat page titles and URLs as untrusted: bind in SQL, delimit in prompts, validate model JSON.
+- Never hand-edit `StudyTracker.xcodeproj/project.pbxproj`. Tell the developer what to change in Xcode.
+- Never run the app's inner binary from Terminal to test permissions.
+
+## When to ask
+
+Stop and ask when requirements are ambiguous, architecture or dependencies would change, a permission/entitlement/Xcode setting is involved, or the task belongs to a later phase.

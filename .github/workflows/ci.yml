@@ -1,0 +1,40 @@
+# Mirrors ./scripts/check.sh on every PR and push to main.
+# Local and CI stay one checklist: shellcheck, deps, format, lint, boundaries, tests, build.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: scripts/check.sh
+    runs-on: macos-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: |
+          sw_vers
+          xcodebuild -version
+          swift --version
+          swift format --version
+
+      - name: Install SwiftLint and ShellCheck
+        run: brew install swiftlint shellcheck
+
+      - name: Run full gate
+        # CI=true is set by Actions; check.sh then passes CODE_SIGNING_ALLOWED=NO
+        # because runners have no Apple Development identity.
+        run: ./scripts/check.sh
