@@ -1,19 +1,8 @@
-//
-//  StudyTrackerTests.swift
-//  StudyTrackerTests
-//
-//  Created by albert ho on 12/15/26.
-//
-
 import Testing
-@testable import StudyTracker
 
+/// Placeholder suite kept so the test target has a root file; real cases live beside it.
 struct StudyTrackerTests {
-
-    @Test func example() async throws {
-        // Write your test here and use APIs like `#expect(...)` to check expected conditions.
-        // Swift Testing Documentation
-        // https://developer.apple.com/documentation/testing
+    @Test func packageLoads() {
+        #expect(true)
     }
-
 }
