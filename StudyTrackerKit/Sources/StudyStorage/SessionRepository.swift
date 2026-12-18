@@ -65,6 +65,17 @@ public struct SessionRepository: SessionStore, Sendable {
         }
     }
 
+    /// Persists completed focus count for an open session.
+    public func setCyclesDone(sessionID: Int64, cyclesDone: Int) async throws {
+        try await db.write { database in
+            guard var record = try SessionRecord.fetchOne(database, id: sessionID) else {
+                throw StorageError.sessionNotFound(sessionID)
+            }
+            record.cyclesDone = cyclesDone
+            try record.update(database)
+        }
+    }
+
     /// Deletes a session and cascades to events and summaries (for erase / tests).
     public func deleteSession(id: Int64) async throws {
         try await db.write { database in

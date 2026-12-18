@@ -367,6 +367,9 @@ struct StudyDefaultsTests {
         #expect(StudyDefaults.pollInterval == 3)
         #expect(StudyDefaults.idleThreshold == 120)
         #expect(StudyDefaults.mergeGapPollMultiples == 2)
+        #expect(StudyDefaults.focusMinutes == 25)
+        #expect(StudyDefaults.breakMinutes == 5)
+        #expect(StudyDefaults.longBreakMinutes == 15)
     }
 
     @Test("merge gap window is two poll intervals")

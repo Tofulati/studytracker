@@ -299,4 +299,10 @@ public enum StudyDefaults: Sendable {
     public static let idleThreshold: TimeInterval = 120
     /// Max gap (as a multiple of poll interval) that still merges into the open event.
     public static let mergeGapPollMultiples: TimeInterval = 2
+    /// Default focus length in minutes (copied onto each new session).
+    public static let focusMinutes: Int = 25
+    /// Default short break length in minutes.
+    public static let breakMinutes: Int = 5
+    /// Default long break length in minutes.
+    public static let longBreakMinutes: Int = 15
 }
