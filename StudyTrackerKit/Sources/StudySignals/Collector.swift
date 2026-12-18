@@ -42,11 +42,28 @@ public struct Collector<ClockType: Clock>: Sendable where ClockType.Duration == 
     }
 
     /// Runs until cancelled: poll → ingest → sleep, and close the open event on system sleep.
+    ///
+    /// Prefer `activePhaseProvider` when the session engine may change focus/break mid-run.
     public func run(
         sessionID: Int64,
         pollInterval: TimeInterval = StudyDefaults.pollInterval,
         idleThreshold: TimeInterval = StudyDefaults.idleThreshold,
         activePhase: Phase = .focus
+    ) async {
+        await run(
+            sessionID: sessionID,
+            pollInterval: pollInterval,
+            idleThreshold: idleThreshold,
+            activePhaseProvider: { activePhase }
+        )
+    }
+
+    /// Runs until cancelled, reading the collector stamp from `activePhaseProvider` each poll.
+    public func run(
+        sessionID: Int64,
+        pollInterval: TimeInterval = StudyDefaults.pollInterval,
+        idleThreshold: TimeInterval = StudyDefaults.idleThreshold,
+        activePhaseProvider: @escaping @Sendable () -> Phase
     ) async {
         if permissions.status(of: .accessibility) != .granted {
             logger.warning(
@@ -60,7 +77,7 @@ public struct Collector<ClockType: Clock>: Sendable where ClockType.Duration == 
                     sessionID: sessionID,
                     pollInterval: pollInterval,
                     idleThreshold: idleThreshold,
-                    activePhase: activePhase
+                    activePhaseProvider: activePhaseProvider
                 )
             }
             group.addTask {
@@ -78,13 +95,27 @@ public struct Collector<ClockType: Clock>: Sendable where ClockType.Duration == 
         idleThreshold: TimeInterval = StudyDefaults.idleThreshold,
         activePhase: Phase = .focus
     ) async throws -> Event? {
+        try await pollOnce(
+            sessionID: sessionID,
+            idleThreshold: idleThreshold,
+            activePhaseProvider: { activePhase }
+        )
+    }
+
+    /// One poll using a dynamic active-phase provider.
+    @discardableResult
+    public func pollOnce(
+        sessionID: Int64,
+        idleThreshold: TimeInterval = StudyDefaults.idleThreshold,
+        activePhaseProvider: @escaping @Sendable () -> Phase
+    ) async throws -> Event? {
         guard let observation = makeObservation() else {
             return nil
         }
         let phase = ObservationPhase.resolve(
             idleSeconds: observation.idleSeconds,
             idleThreshold: idleThreshold,
-            activePhase: activePhase
+            activePhase: activePhaseProvider()
         )
         return try await events.ingest(
             observation,
@@ -98,14 +129,14 @@ public struct Collector<ClockType: Clock>: Sendable where ClockType.Duration == 
         sessionID: Int64,
         pollInterval: TimeInterval,
         idleThreshold: TimeInterval,
-        activePhase: Phase
+        activePhaseProvider: @escaping @Sendable () -> Phase
     ) async {
         while !Task.isCancelled {
             do {
                 _ = try await pollOnce(
                     sessionID: sessionID,
                     idleThreshold: idleThreshold,
-                    activePhase: activePhase
+                    activePhaseProvider: activePhaseProvider
                 )
             } catch {
                 logger.error("Ingest failed: \(String(describing: error), privacy: .public)")
@@ -155,6 +186,16 @@ public struct Collector<ClockType: Clock>: Sendable where ClockType.Duration == 
             url: nil,
             idleSeconds: idle
         )
+    }
+}
+
+extension Collector: ActivityCollecting {
+    /// `ActivityCollecting` entry point used by `SessionEngine`.
+    public func run(
+        sessionID: Int64,
+        activePhase: @escaping @Sendable () -> Phase
+    ) async {
+        await run(sessionID: sessionID, activePhaseProvider: activePhase)
     }
 }
 

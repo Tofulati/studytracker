@@ -39,6 +39,9 @@ public protocol SessionStore: Sendable {
 
     /// Sessions with `endedAt == nil` (crash recovery).
     func unfinishedSessions() async throws -> [Session]
+
+    /// Persists completed focus count for an open session (pomodoro cycles).
+    func setCyclesDone(sessionID: Int64, cyclesDone: Int) async throws
 }
 
 /// Goal-scoped classification cache (Phase 3).
@@ -99,4 +102,24 @@ public protocol PermissionChecking: Sendable {
 
     /// Requests the permission (may show a system dialog). Status may need a relaunch.
     func request(_ permission: PermissionKind) async -> PermissionStatus
+}
+
+// MARK: - Session orchestration
+
+/// Runs the activity collector until the calling task is cancelled.
+///
+/// `activePhase` is read on each poll so the session engine can change focus/break
+/// stamps without restarting the collector.
+public protocol ActivityCollecting: Sendable {
+    /// Polls and ingests until cancelled.
+    func run(
+        sessionID: Int64,
+        activePhase: @escaping @Sendable () -> Phase
+    ) async
+}
+
+/// Delivers user-visible notifications (phase changes, gentle nudges later).
+public protocol UserNotifying: Sendable {
+    /// Posts a notification with a short title and body.
+    func notify(title: String, body: String) async
 }

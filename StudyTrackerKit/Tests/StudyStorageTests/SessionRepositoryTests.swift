@@ -67,6 +67,30 @@ struct SessionRepositoryTests {
         #expect(found == nil)
     }
 
+    @Test("setCyclesDone updates an open session")
+    func setCyclesDone() async throws {
+        let stores = try makeStores()
+        let session = try await stores.sessions.createSession(
+            goal: "cycles",
+            startedAt: Date(unixSeconds: 1),
+            focusMinutes: 25,
+            breakMinutes: 5,
+            longBreakMinutes: 15
+        )
+        let id = try #require(session.id)
+        try await stores.sessions.setCyclesDone(sessionID: id, cyclesDone: 3)
+        let loaded = try await stores.sessions.session(id: id)
+        #expect(loaded?.cyclesDone == 3)
+    }
+
+    @Test("setCyclesDone on missing id throws")
+    func setCyclesMissing() async throws {
+        let stores = try makeStores()
+        await #expect(throws: StorageError.sessionNotFound(9)) {
+            try await stores.sessions.setCyclesDone(sessionID: 9, cyclesDone: 1)
+        }
+    }
+
     @Test("unfinishedSessions returns only open rows")
     func unfinished() async throws {
         let stores = try makeStores()
