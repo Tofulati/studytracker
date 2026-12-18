@@ -1,0 +1,12 @@
+---
+description: Route all UI/design work through Impeccable
+alwaysApply: true
+---
+
+# Impeccable for UI
+
+When the task involves UI, visuals, layout, typography, color, motion, or SwiftUI view styling:
+
+1. Use the **Impeccable** skill (`.cursor/skills/impeccable/SKILL.md`) and an `/impeccable` command — do not restyle from scratch or from generic taste.
+2. Run `impeccable context` once per session before design edits; follow `PRODUCT.md` / `DESIGN.md`.
+3. Keep feature logic PRs thin on visuals unless the user explicitly asked for design in that task.

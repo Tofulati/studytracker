@@ -5,7 +5,7 @@ alwaysApply: true
 
 # Phase and hard rules
 
-Current phase is **2** (session engine + pomodoro). Do not implement later-phase features.
+Current phase is **3** (classifier + nudges). Do not implement later-phase features.
 
 Read `AGENTS.md` and `docs/SPEC.md` before changing code. If they disagree, `AGENTS.md` wins — flag the disagreement.
 
