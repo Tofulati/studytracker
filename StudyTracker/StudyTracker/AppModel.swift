@@ -10,9 +10,15 @@ import os
 final class AppModel {
     /// UserDefaults key for the last typed session goal.
     static let lastGoalKey = "lastGoal"
+    private static let focusSecondsKey = "timing.focusSeconds"
+    private static let breakSecondsKey = "timing.breakSeconds"
+    private static let longBreakSecondsKey = "timing.longBreakSeconds"
+    private static let idleSecondsKey = "timing.idleSeconds"
 
     /// Shared composition root when bootstrap succeeded.
     let environment: AppEnvironment?
+    /// In-panel debug log (toggle + recent lines).
+    let debugLog: DebugLogStore
     /// Non-nil when the database (or other live wiring) failed at launch.
     private(set) var bootstrapError: String?
     /// Latest engine snapshot for the panel and menu-bar title.
@@ -23,6 +29,8 @@ final class AppModel {
     private(set) var statusMessage: String?
     /// Draft goal bound to the in-panel start form.
     var goalDraft: String = ""
+    /// Focus / break / idle lengths applied on the next `startSession`.
+    var timing: SessionTimingSettings
 
     /// Menu-bar title derived from the current snapshot (spec §11).
     var menuBarTitle: String { MenuBarTitle.text(for: snapshot) }
@@ -35,9 +43,11 @@ final class AppModel {
     private let logger = Logger(subsystem: "tofulati.StudyTracker", category: "AppModel")
 
     /// Creates an app model with a live composition root.
-    init(environment: AppEnvironment) {
+    init(environment: AppEnvironment, debugLog: DebugLogStore) {
         self.environment = environment
+        self.debugLog = debugLog
         self.bootstrapError = nil
+        self.timing = Self.loadTiming()
         goalDraft = UserDefaults.standard.string(forKey: Self.lastGoalKey) ?? ""
         refreshAccessibilityStatus()
     }
@@ -45,14 +55,20 @@ final class AppModel {
     /// Creates an app model that only surfaces a bootstrap failure.
     init(bootstrapError: String) {
         self.environment = nil
+        self.debugLog = DebugLogStore()
         self.bootstrapError = bootstrapError
         self.accessibilityTrusted = false
+        self.timing = .productionDefaults
     }
 
     /// Opens the live environment, or returns a model that shows the error in the menu.
     static func live() -> AppModel {
+        let debugLog = DebugLogStore()
         do {
-            return AppModel(environment: try AppEnvironment.live())
+            return AppModel(
+                environment: try AppEnvironment.live(debugLog: debugLog),
+                debugLog: debugLog
+            )
         } catch {
             return AppModel(bootstrapError: String(describing: error))
         }
@@ -93,6 +109,35 @@ final class AppModel {
         goalDraft = UserDefaults.standard.string(forKey: Self.lastGoalKey) ?? goalDraft
     }
 
+    /// Writes the current timing fields to UserDefaults (clamped).
+    func saveTiming() {
+        guard persistTiming() else {
+            statusMessage = "Cannot save settings: app failed to start"
+            return
+        }
+        statusMessage = "Settings saved"
+    }
+
+    /// Restores production 25 / 5 / 15 / 120s defaults.
+    func resetTimingToDefaults() {
+        timing = .productionDefaults
+        guard persistTiming() else {
+            statusMessage = "Cannot save settings: app failed to start"
+            return
+        }
+        statusMessage = "Restored defaults"
+    }
+
+    /// Applies short intervals for manual Phase 2 checklist runs.
+    func applyDebugFastTiming() {
+        timing = .debugFast
+        guard persistTiming() else {
+            statusMessage = "Cannot save settings: app failed to start"
+            return
+        }
+        statusMessage = "Debug timings: 15s / 5s / 10s, idle 8s"
+    }
+
     /// Starts a session with the drafted goal and begins the 1s tick loop.
     func startSession() async {
         guard let environment else {
@@ -107,17 +152,22 @@ final class AppModel {
         guard !isSessionActive else { return }
 
         await environment.notifier.requestAuthorizationIfNeeded()
+        _ = persistTiming()
 
         do {
-            let next = try await environment.engine.startSession(goal: trimmed)
+            let next = try await environment.engine.startSession(
+                goal: trimmed, timing: timing)
             UserDefaults.standard.set(trimmed, forKey: Self.lastGoalKey)
             apply(next)
             statusMessage = nil
             startTickLoop()
             logger.info("Started session \(next.sessionID ?? -1, privacy: .public)")
+            debugLog.append(
+                "session start id=\(next.sessionID.map(String.init) ?? "?") goal=\(trimmed)")
         } catch {
             statusMessage = "Start failed: \(error.localizedDescription)"
             logger.error("startSession failed: \(String(describing: error), privacy: .public)")
+            debugLog.append("session start failed: \(error.localizedDescription)")
         }
     }
 
@@ -136,10 +186,19 @@ final class AppModel {
         await mutateEngine { try await $0.skip() }
     }
 
-    /// End the session and stop the tick loop.
+    /// End the session and stop the tick loop (only on success).
     func endSession() async {
-        await mutateEngine { try await $0.endSession() }
-        stopTickLoop()
+        guard let environment else { return }
+        do {
+            apply(try await environment.engine.endSession())
+            statusMessage = nil
+            stopTickLoop()
+            debugLog.append("session ended")
+        } catch {
+            statusMessage = error.localizedDescription
+            logger.error("endSession failed: \(String(describing: error), privacy: .public)")
+            debugLog.append("session end failed: \(error.localizedDescription)")
+        }
     }
 
     /// Ends any active session before quit.
@@ -231,5 +290,32 @@ final class AppModel {
         } catch {
             logger.error("handleDidWake failed: \(String(describing: error), privacy: .public)")
         }
+    }
+
+    /// Persists sanitized timing. Returns `false` when bootstrap failed (no env).
+    @discardableResult
+    private func persistTiming() -> Bool {
+        guard environment != nil else { return false }
+        timing = timing.sanitized()
+        let defaults = UserDefaults.standard
+        defaults.set(timing.focusSeconds, forKey: Self.focusSecondsKey)
+        defaults.set(timing.breakSeconds, forKey: Self.breakSecondsKey)
+        defaults.set(timing.longBreakSeconds, forKey: Self.longBreakSecondsKey)
+        defaults.set(timing.idleSeconds, forKey: Self.idleSecondsKey)
+        return true
+    }
+
+    private static func loadTiming() -> SessionTimingSettings {
+        let defaults = UserDefaults.standard
+        let production = SessionTimingSettings.productionDefaults
+        guard defaults.object(forKey: focusSecondsKey) != nil else {
+            return production
+        }
+        return SessionTimingSettings(
+            focusSeconds: defaults.integer(forKey: focusSecondsKey),
+            breakSeconds: defaults.integer(forKey: breakSecondsKey),
+            longBreakSeconds: defaults.integer(forKey: longBreakSecondsKey),
+            idleSeconds: defaults.integer(forKey: idleSecondsKey)
+        ).sanitized()
     }
 }

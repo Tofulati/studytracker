@@ -11,7 +11,7 @@ public actor SessionEngine {
     private let idleTime: any IdleTimeProviding
     private let collector: any ActivityCollecting
     private let notifier: any UserNotifying
-    private let idleThreshold: TimeInterval
+    private var idleThreshold: TimeInterval
 
     private var pomodoro: Pomodoro
     private var sessionID: Int64?
@@ -50,25 +50,26 @@ public actor SessionEngine {
     @discardableResult
     public func startSession(
         goal: String,
-        focusMinutes: Int = StudyDefaults.focusMinutes,
-        breakMinutes: Int = StudyDefaults.breakMinutes,
-        longBreakMinutes: Int = StudyDefaults.longBreakMinutes
+        timing: SessionTimingSettings = .productionDefaults
     ) async throws -> Snapshot {
         guard sessionID == nil else { throw EngineError.sessionAlreadyActive }
 
+        let timing = timing.sanitized()
+        idleThreshold = TimeInterval(timing.idleSeconds)
+
         let config = Pomodoro.Config(
-            focusDuration: TimeInterval(focusMinutes * 60),
-            shortBreakDuration: TimeInterval(breakMinutes * 60),
-            longBreakDuration: TimeInterval(longBreakMinutes * 60)
+            focusDuration: TimeInterval(timing.focusSeconds),
+            shortBreakDuration: TimeInterval(timing.breakSeconds),
+            longBreakDuration: TimeInterval(timing.longBreakSeconds)
         )
         pomodoro = Pomodoro(config: config)
         let now = timeSource.now
         let session = try await sessions.createSession(
             goal: goal,
             startedAt: now,
-            focusMinutes: focusMinutes,
-            breakMinutes: breakMinutes,
-            longBreakMinutes: longBreakMinutes
+            focusMinutes: timing.focusMinutesForStorage,
+            breakMinutes: timing.breakMinutesForStorage,
+            longBreakMinutes: timing.longBreakMinutesForStorage
         )
         guard let id = session.id else { throw EngineError.missingSessionID }
 

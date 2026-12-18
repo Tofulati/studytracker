@@ -32,6 +32,11 @@ struct MenuContentView: View {
 
             statusSection
 
+            if model.bootstrapError == nil {
+                Divider()
+                settingsSection
+            }
+
             Divider()
 
             Button("Quit") {
@@ -43,7 +48,7 @@ struct MenuContentView: View {
             .keyboardShortcut("q", modifiers: [.command])
         }
         .padding(12)
-        .frame(minWidth: 260)
+        .frame(minWidth: 280)
         .onAppear {
             model.prepareStartForm()
         }
@@ -141,5 +146,85 @@ struct MenuContentView: View {
             }
         }
         // Ollama / model status arrive in Phase 3+.
+    }
+
+    /// In-panel Settings for Phase 2 debugging (no pop-out window).
+    @ViewBuilder
+    private var settingsSection: some View {
+        DisclosureGroup("Settings") {
+            VStack(alignment: .leading, spacing: 8) {
+                Group {
+                    timingRow(title: "Focus (sec)", value: $model.timing.focusSeconds)
+                    timingRow(title: "Break (sec)", value: $model.timing.breakSeconds)
+                    timingRow(title: "Long break (sec)", value: $model.timing.longBreakSeconds)
+                    timingRow(title: "Idle pause (sec)", value: $model.timing.idleSeconds)
+
+                    Text("Applied when the next session starts.")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+
+                    HStack {
+                        Button("Save") { model.saveTiming() }
+                        Button("Defaults") { model.resetTimingToDefaults() }
+                    }
+
+                    #if DEBUG
+                        Button("Debug fast (15s / 5s / 10s)") {
+                            model.applyDebugFastTiming()
+                        }
+                    #endif
+                }
+                .disabled(model.isSessionActive)
+
+                Divider()
+
+                Toggle("Debug log", isOn: Bindable(model.debugLog).isEnabled)
+                Text(debugLogHelpText)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                if model.debugLog.isEnabled {
+                    ScrollView {
+                        Text(
+                            model.debugLog.lines.isEmpty
+                                ? "(no lines yet)"
+                                : model.debugLog.lines.joined(separator: "\n")
+                        )
+                        .font(.system(.caption2, design: .monospaced))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .textSelection(.enabled)
+                    }
+                    .frame(minHeight: 72, maxHeight: 140)
+
+                    Button("Clear log") {
+                        model.debugLog.clear()
+                    }
+                }
+            }
+            .padding(.top, 4)
+        }
+    }
+
+    private var debugLogHelpText: String {
+        if model.debugLog.isEnabled {
+            return """
+                Recent activity below. For system debug logs: \
+                log stream --predicate 'subsystem == "tofulati.StudyTracker"' --level debug
+                """
+        }
+        return "Off — enable to mirror session/ingest lines here."
+    }
+
+    private func timingRow(title: String, value: Binding<Int>) -> some View {
+        HStack {
+            Text(title)
+                .font(.caption)
+            Spacer()
+            TextField("", value: value, format: .number)
+                .textFieldStyle(.roundedBorder)
+                .frame(width: 72)
+                .multilineTextAlignment(.trailing)
+        }
     }
 }

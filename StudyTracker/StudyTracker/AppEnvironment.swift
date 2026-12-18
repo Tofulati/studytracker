@@ -23,11 +23,13 @@ struct AppEnvironment: Sendable {
     private let logger = Logger(subsystem: "tofulati.StudyTracker", category: "AppEnvironment")
 
     /// Opens the on-disk database and wires system signal + storage + session engine.
-    static func live() throws -> AppEnvironment {
+    ///
+    /// - Parameter debugLog: In-panel debug buffer; ingest lines are mirrored when enabled.
+    static func live(debugLog: DebugLogStore) throws -> AppEnvironment {
         let pool = try StudyDatabase.openPool()
         let sessions = SessionRepository(db: pool)
         let rawEvents = EventRepository(db: pool)
-        let events = LoggingEventStore.withOSLogger(inner: rawEvents)
+        let events = LoggingEventStore.withOSLogger(inner: rawEvents, debugLog: debugLog)
         let timeSource = SystemTimeSource()
         let notifier = NotificationCenterClient()
         let collector = Collector.system(events: events, timeSource: timeSource)
