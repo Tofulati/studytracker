@@ -2,7 +2,7 @@
 
 Standing instructions for AI coding assistants (Cursor and others) working on Study Tracker. Read this file and `docs/SPEC.md` before doing anything. This file says *how* to work; the spec says *what* to build. If they disagree, this file wins, and you should flag the disagreement so the spec can be corrected.
 
-**Current phase: 0 (toolchain and skeleton).** The developer updates this line when a phase's acceptance criteria pass. Never work on a later phase.
+**Current phase: 1 (activity logger).** The developer updates this line when a phase's acceptance criteria pass. Never work on a later phase.
 
 ## Project in one paragraph
 
@@ -39,7 +39,9 @@ Run these from the repository root. Project and scheme names below are the inten
 | Purpose | Command |
 | --- | --- |
 | Run every gate (do this before saying a task is done) | `./scripts/check.sh` |
+| One gate (same steps CI runs as separate jobs) | `./scripts/check.sh format` (also: `shellcheck`, `resolve`, `lint`, `boundaries`, `test`, `build`) |
 | Unit tests | `swift test --package-path StudyTrackerKit` |
+| Unit tests + coverage report | `./scripts/check.sh test --coverage` |
 | Format in place | `swift format --in-place --recursive StudyTrackerKit/Sources StudyTrackerKit/Tests StudyTracker` |
 | Format check | `swift format lint --strict --recursive StudyTrackerKit/Sources StudyTrackerKit/Tests StudyTracker` |
 | Lint | `swiftlint --strict` |
@@ -60,6 +62,14 @@ Run the app from Xcode (Run) or launch the built bundle with `open`. Never run t
 7. **Run `./scripts/check.sh`** and fix every failure. Do not weaken lint rules or tests to make it pass.
 8. **Walk through** the nontrivial code: what it does, data flow, edge cases, pitfalls.
 9. **Summarize** what was built, state any assumptions and unverified API behavior, and **ask before continuing** to the next module.
+10. **Ship via pull request:** each finished module (or tightly related doc/CI change) gets its own branch and PR into `main`. CI must pass before merge. Update the [Version 1 project board](https://github.com/users/Tofulati/projects/2) (Todo → In Progress → Done) and link the issue with `Fixes #N` / `Closes #N` in the PR body. Do not push feature work straight to `main` without a PR unless the developer explicitly asks.
+
+### Pull request conventions
+
+- Branch name: `phase-<n>/<short-module>` (for example `phase-1/studycore`).
+- One module (or one CI/docs concern) per PR when practical.
+- PR body: summary bullets, test plan, linked board issue, and any unverified API assumptions.
+- After merge: mark the board card Done, then start the next module on a fresh branch from updated `main`.
 
 ## Reuse before writing
 
@@ -112,8 +122,9 @@ Adding any other dependency, or using an approved one in a new target, requires 
 ## Testability
 
 - Depend on protocols declared in `StudyCore`. Hand-write fakes. No mocking library.
-- Pure logic (pomodoro, event merge, rules, cache keys, digest, JSON parsing) gets unit tests in the same task that adds it.
-- Use Swift Testing (`@Test`, `#expect`, `#require`). Use `@Test(arguments:)` for table-driven cases.
+- Pure logic (pomodoro, event merge, rules, cache keys, digest, JSON parsing) gets unit tests in the **same PR / task** that adds it.
+- Every new behavior covers **typical**, **edge**, **empty**, and **invalid** inputs (or documents why a category does not apply). Prefer `@Suite` and `@Test(arguments:)` for table-driven cases.
+- Use Swift Testing (`@Test`, `#expect`, `#require`).
 - Database tests use an in-memory GRDB `DatabaseQueue` and run the real migrations.
 - Time-dependent tests use fixed `Date` values or swift-clocks' `TestClock`. Never `sleep` in a test.
 - Unit tests never touch the network, the camera, the screen or any permission-gated API.
@@ -122,7 +133,7 @@ Adding any other dependency, or using an approved one in a new target, requires 
 
 ## Lint and style gate
 
-`./scripts/check.sh` runs, in order: ShellCheck, `swift package resolve` (lockfile must not drift), `swift format lint --strict`, `swiftlint --strict`, the import boundary check, `swift test`, and the app build. GitHub Actions runs the same script on PRs and pushes to `main`. All must pass before a task is done. If `swift-format` and SwiftLint disagree, `swift-format` wins and the conflicting SwiftLint rule is disabled in `.swiftlint.yml` with a comment. Do not add `swiftlint:disable` comments to dodge warnings. Fix the code.
+`./scripts/check.sh` runs, in order: ShellCheck, `swift package resolve` (lockfile must not drift), `swift format lint --strict`, `swiftlint --strict`, the import boundary check, `swift test`, and the app build. You can pass step names to run a subset (`./scripts/check.sh lint boundaries`). GitHub Actions runs **one job per step** (plus coverage artifacts on the test job) so a red check names the failing gate. All must pass before a task is done. If `swift-format` and SwiftLint disagree, `swift-format` wins and the conflicting SwiftLint rule is disabled in `.swiftlint.yml` with a comment. Do not add `swiftlint:disable` comments to dodge warnings. Fix the code.
 
 ## When to ask
 
@@ -151,8 +162,8 @@ Ask concisely. Prefer one focused question, give your proposed default, and say 
 ## Definition of done
 
 1. Code written and explained.
-2. Unit tests added or updated and passing.
-3. `./scripts/check.sh` passes.
+2. Unit tests added or updated and passing, including typical / edge / empty / invalid cases for new behavior.
+3. `./scripts/check.sh` passes (or the equivalent per-step CI jobs).
 4. Manual checklist items (spec section 14) verified where they apply, or listed for the developer to verify.
 5. Logging added at the right levels.
 6. README or spec updated if a decision changed.

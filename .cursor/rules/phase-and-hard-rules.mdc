@@ -5,7 +5,7 @@ alwaysApply: true
 
 # Phase and hard rules
 
-Current phase is **0** (toolchain and skeleton). Do not implement later-phase features.
+Current phase is **1** (activity logger). Do not implement later-phase features.
 
 Read `AGENTS.md` and `docs/SPEC.md` before changing code. If they disagree, `AGENTS.md` wins — flag the disagreement.
 

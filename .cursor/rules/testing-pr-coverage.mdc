@@ -1,0 +1,27 @@
+---
+description: PR unit-test matrix and CI gate expectations
+alwaysApply: true
+---
+
+# Testing on every PR
+
+Any PR that adds or changes logic in `StudyTrackerKit` must ship unit tests in the **same PR**. Thin `StudySignals` system wrappers stay manual (spec §14); everything else that can be faked must be tested.
+
+## Case matrix (required)
+
+For each new behavior, cover at least:
+
+| Category | Intent |
+| --- | --- |
+| Typical | Happy path / expected inputs |
+| Edge | Boundaries (zero duration, thresholds, first/last, duplicates) |
+| Empty | `nil`, `""`, empty collections where the type allows them |
+| Invalid | Bad raw values, malformed JSON, unknown enums — assert rejection or safe fallback |
+
+Prefer `@Suite` + `@Test(arguments:)` table-driven cases over one-off copies.
+
+## CI
+
+GitHub Actions runs **separate jobs** per gate (`shellcheck`, `resolve`, `format`, `lint`, `boundaries`, `test`+coverage, `build`). Failures are attributed to the failing job; coverage lands in the `coverage-*` artifact. Locally: `./scripts/check.sh` (full) or `./scripts/check.sh test --coverage`.
+
+Do not weaken tests, skip CI jobs, or edit boundary checks to make a PR green.

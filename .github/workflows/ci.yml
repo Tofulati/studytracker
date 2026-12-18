@@ -1,5 +1,5 @@
-# Mirrors ./scripts/check.sh on every PR and push to main.
-# Local and CI stay one checklist: shellcheck, deps, format, lint, boundaries, tests, build.
+# Per-step gates so failures and coverage are traceable in the Actions UI.
+# Each job calls ./scripts/check.sh <step> — same logic as a full local run.
 name: CI
 
 on:
@@ -15,26 +15,121 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
-    name: scripts/check.sh
+  shellcheck:
+    name: ShellCheck
     runs-on: macos-latest
-    timeout-minutes: 45
-
+    timeout-minutes: 15
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
+      - name: Install ShellCheck
+        run: brew install shellcheck
+      - name: ShellCheck
+        run: ./scripts/check.sh shellcheck
 
+  resolve:
+    name: Package resolve
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
       - name: Show toolchain
         run: |
           sw_vers
           xcodebuild -version
           swift --version
+      - name: Resolve (lockfile must not drift)
+        run: ./scripts/check.sh resolve
+
+  format:
+    name: Format (swift-format)
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+      - name: Format lint
+        run: |
           swift format --version
+          ./scripts/check.sh format
 
-      - name: Install SwiftLint and ShellCheck
-        run: brew install swiftlint shellcheck
+  lint:
+    name: Lint (SwiftLint)
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+      - name: Install SwiftLint
+        run: brew install swiftlint
+      - name: SwiftLint
+        run: ./scripts/check.sh lint
 
-      - name: Run full gate
+  boundaries:
+    name: Import boundaries
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+      - name: Boundary check
+        run: ./scripts/check.sh boundaries
+
+  test:
+    name: Unit tests + coverage
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+      - name: Show toolchain
+        run: |
+          sw_vers
+          xcodebuild -version
+          swift --version
+      - name: Resolve dependencies
+        run: ./scripts/check.sh resolve
+      - name: Unit tests with coverage
+        run: ./scripts/check.sh test --coverage
+      - name: Upload coverage artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-${{ github.sha }}
+          path: |
+            coverage/report.txt
+            coverage/lcov.info
+          if-no-files-found: warn
+
+  build:
+    name: App build
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+      - name: Show toolchain
+        run: |
+          sw_vers
+          xcodebuild -version
+          swift --version
+      - name: Build (unsigned on CI)
         # CI=true is set by Actions; check.sh then passes CODE_SIGNING_ALLOWED=NO
         # because runners have no Apple Development identity.
-        run: ./scripts/check.sh
+        run: ./scripts/check.sh build
+
+  # Single required check for branch protection: all gate jobs must succeed.
+  ci-ok:
+    name: All CI gates
+    if: always()
+    needs: [shellcheck, resolve, format, lint, boundaries, test, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every gate
+        run: |
+          results='${{ join(needs.*.result, ',') }}'
+          echo "Job results: $results"
+          echo "$results" | tr ',' '\n' | grep -qx success
+          echo "All CI gates passed."

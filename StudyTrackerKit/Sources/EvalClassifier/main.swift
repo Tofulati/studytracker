@@ -9,7 +9,7 @@ enum EvalClassifierMain {
     static func main() {
         print(
             "EvalClassifier stub:",
-            StudyCorePlaceholder.moduleName,
+            Label.unknown.rawValue,
             StudyClassifyPlaceholder.moduleName,
             StudyLLMPlaceholder.moduleName
         )

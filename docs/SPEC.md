@@ -943,12 +943,14 @@ Create `StudyTrackerKit/Tests/Fixtures/classification_cases.json` with 30 to 50 
 
 ### Test design rules (Swift)
 
-- Use Swift Testing (`import Testing`, `@Test`, `#expect`, `#require`). Use `@Test(arguments:)` for the table-driven rule and cache-key tests.
+- Use Swift Testing (`import Testing`, `@Test`, `#expect`, `#require`). Use `@Suite` and `@Test(arguments:)` for the table-driven rule and cache-key tests.
+- Every PR that adds or changes testable logic includes tests for **typical**, **edge**, **empty**, and **invalid** inputs (skip a category only with a one-line reason in the test file or PR notes).
 - Test doubles are hand-written fakes behind the protocols in `StudyCore`. No mocking library.
 - Time: pass fixed `Date` values to pure code, and use `swift-clocks`' `TestClock` for the collector loop.
 - Database tests use an in-memory GRDB `DatabaseQueue` and run the real migrations, so migration bugs show up in tests.
 - Unit tests never touch the network, the camera, or any permission-gated API.
 - A bug fix starts with a failing test that reproduces it.
+- CI runs each gate (`shellcheck`, resolve, format, lint, boundaries, tests+coverage, build) as its own job so failures and coverage are attributable; `./scripts/check.sh` remains the local one-shot entry point and accepts individual step names.
 
 ## 15. Build Phases and Acceptance Criteria
 
