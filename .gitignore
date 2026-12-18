@@ -44,6 +44,9 @@ xcuserdata/
 Pods/
 Carthage/Build/
 
+# Coverage (./scripts/check.sh test --coverage)
+coverage/
+
 # Fastlane
 fastlane/report.xml
 fastlane/Preview.html

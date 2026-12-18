@@ -1,96 +1,76 @@
 # Study Tracker
 
-Study Tracker is a **local-first macOS menu bar app** for focused study sessions. You type a short goal when a session starts; the app watches which apps and windows are frontmost, decides whether that activity matches the goal, runs a pomodoro timer, nudges gently when you drift, and—at the end of the session—asks a local Ollama model for a summary and a next-session to-do list.
+A local-first macOS menu bar app for focused study sessions. You declare a short goal when a session starts; the app observes which apps and windows are frontmost, labels each stretch of activity on-task or off-task relative to that goal, runs a pomodoro timer, nudges gently when you drift, and—when the session ends—asks a local Ollama model for a summary and a next-session to-do list.
 
-Everything stays on the machine. The only network traffic is HTTP to `localhost` (Ollama). There is no cloud sync, no analytics, and no keystroke or screenshot upload: later camera and OCR paths process frames in memory and discard them.
+**Why a typed goal.** “Distracted” is meaningless without a task. YouTube during a networking lecture is off-task; the same site during a lecture that *is* on YouTube is on-task. Every classification decision is relative to the goal you declared for that session.
 
-**Why a typed goal matters.** “Distracted” is meaningless without a task. YouTube during a networking lecture is off-task; the same site during a lecture that *is* on YouTube is on-task. Every classification decision is relative to the goal you declared for that session.
+**Privacy.** Everything stays on the machine. The only network traffic is HTTP to `localhost` (Ollama). No cloud sync, no analytics, no keystroke logging. Later camera and OCR paths process frames in memory and discard them.
 
-**Current phase: 0 (toolchain and skeleton).** Phases ahead add activity logging, pomodoro, rule/cache/LLM classification, session summaries, browser-tab awareness, optional camera attention, and optional screenshot OCR—in that order. Standing assistant rules: [`AGENTS.md`](AGENTS.md). Full build specification: [`docs/SPEC.md`](docs/SPEC.md).
+Standing assistant rules: [`AGENTS.md`](AGENTS.md). Full build specification: [`docs/SPEC.md`](docs/SPEC.md).
 
-### Architecture (shape of the code)
+## What it does
+
+| Capability | Role |
+| --- | --- |
+| Activity logging | Frontmost app, window title, and (later) browser tab URL, merged into timed events |
+| Pomodoro | Focus / break state machine surfaced in the menu bar |
+| Distraction detection | Rules → cache → local LLM fallback; labels each event against the session goal |
+| Session wrap-up | Compact digest of the log → Ollama → summary + next-session to-dos |
+| Browser tabs (later) | Active tab title and URL from Safari / Chrome |
+| Attention / OCR (later, opt-in) | Camera presence and screenshot OCR when metadata is ambiguous |
+
+Version 1 aims for Phases 0–4 (skeleton through summaries). Later phases add richer signals without changing the core pipeline.
+
+**Current phase: 1 (activity logger).** Planning board: [Study Tracker — Version 1](https://github.com/users/Tofulati/projects/2) (one PR per module into `main`).
+
+## Runtime architecture
+
+Five layers; each talks only to its neighbor so collection, storage, classification, and UI can be tested and swapped independently.
+
+```
+Signal sources  →  Event log (SQLite)  →  Classifier  →  Session engine + UI
+                         ↓ on session end
+                    Summarizer (Ollama)
+```
+
+1. A background collector polls (~every few seconds) and emits an `Observation` (app, window title, optional URL, idle time).
+2. The event log merges consecutive identical observations into one event with start and end timestamps.
+3. The classifier labels new events: user rules first, then cache, then Ollama.
+4. The session engine drives pomodoro state and distraction nudges; the menu bar UI consumes updates on the main actor.
+5. On session end, the summarizer digests the log, calls Ollama, and stores the result.
+
+Concurrency: UI state is `@MainActor`; long work uses structured tasks and actors. Clock time is injected (`TimeSource` / `Clock`) so logic never calls `Date()` directly. LLM calls never run on the main actor.
+
+## Code architecture
+
+Thin Xcode app target + one local Swift package. Library targets depend on `StudyCore` only (plus GRDB in `StudyStorage`); they do not depend on each other. The app wires everything in `AppEnvironment.swift`.
 
 | Path | Role |
 | --- | --- |
-| `StudyTracker/` | Xcode app target: thin SwiftUI menu bar UI, signing, entitlements, composition root |
-| `StudyTrackerKit/` | Local Swift package: all testable logic (`StudyCore`, storage, signals, classify, session, LLM, eval) |
-| `scripts/check.sh` | Full gate: format, lint, import boundaries, unit tests, app build |
-| `.cursor/hooks/` | Stop hook that re-runs the gate after each completed agent turn |
-| `.cursor/rules/` | File-scoped Cursor rules |
+| `StudyTracker/` | App target: SwiftUI `MenuBarExtra`, signing, entitlements, composition root |
+| `StudyTrackerKit/Sources/StudyCore` | Shared models and protocols (Foundation only) |
+| `StudyTrackerKit/Sources/StudyStorage` | SQLite via GRDB: migrations, event merge, session rows |
+| `StudyTrackerKit/Sources/StudySignals` | macOS APIs: frontmost app, Accessibility titles, idle, later camera / capture |
+| `StudyTrackerKit/Sources/StudyClassify` | Rules, cache keys, LLM fallback orchestration |
+| `StudyTrackerKit/Sources/StudySession` | Pure pomodoro machine + session engine |
+| `StudyTrackerKit/Sources/StudyLLM` | Ollama client, prompts, digest, summarizer |
+| `StudyTrackerKit/Sources/EvalClassifier` | Classifier eval executable (Phase 3) |
+| `scripts/check.sh` | Format, lint, import boundaries, tests, app build |
 
-Dependency direction: library targets depend on `StudyCore` only (plus GRDB in `StudyStorage`). The app target wires everything in `AppEnvironment.swift`. Logic never reads the clock directly; time is injected.
+## Development
 
-## Toolchain (recorded Phase 0)
+**Toolchain (Phase 0):** macOS 26.5.1 · Xcode 26.6 · Swift 6.3.3 · arm64 · deployment target macOS 14 · App Sandbox off · Hardened Runtime on.
 
-```
-ProductName:		macOS
-ProductVersion:		26.5.1
-BuildVersion:		25F80
-```
-
-```
-Xcode 26.6
-Build version 17F113
-```
-
-```
-swift-driver version: 1.148.6 Apple Swift version 6.3.3 (swiftlang-6.3.3.1.3 clang-2100.1.1.101)
-Target: arm64-apple-macosx26.0
-```
-
-Chip: Apple Silicon (arm64). Deployment target: macOS 14. Personal use: App Sandbox **off**, Hardened Runtime **on**. Bundle ID: set in Xcode (placeholder in docs: `com.example.StudyTracker`).
-
-## Xcode project (Phase 0)
-
-The macOS app project lives at:
-
-```
-StudyTracker/StudyTracker.xcodeproj
-```
-
-(SPEC’s preferred layout is `StudyTracker.xcodeproj` at the repo root; the nested path works today, and `scripts/check.sh` accepts either.)
-
-Phase 0 skeleton: menu bar title **Study**, Accessibility trust probe, empty `AppEnvironment` / `AppModel`. Later phases fill the kit and wire it through the composition root.
-
-**Run the app** from Xcode (**Product → Run**), or `open` the built `.app` bundle. **Do not** launch the executable inside the bundle from Terminal—macOS may attribute Accessibility (and other TCC) prompts to Terminal instead of StudyTracker.
-
-Reset Accessibility for retesting (use your real bundle ID):
+**Project:** `StudyTracker/StudyTracker.xcodeproj` (scheme `StudyTracker` must stay shared for CI). Run from Xcode or `open` the built `.app`; do not launch the inner binary from Terminal (TCC attribution).
 
 ```bash
-tccutil reset Accessibility com.example.StudyTracker
-```
-
-Target settings that must stay correct in Xcode (do not hand-edit `project.pbxproj`):
-
-- Platform **macOS** (not iOS)
-- **Application is agent (UIElement)** / `LSUIElement` = **YES**
-- **App Sandbox** = **Off**, **Hardened Runtime** = **On**
-- Local package `StudyTrackerKit` linked into the app target
-
-## Commands
-
-From the repository root:
-
-```bash
-./scripts/check.sh            # full gate (shellcheck, deps, format, lint, boundaries, tests, build)
-./scripts/check.sh --no-build # skip xcodebuild for a faster inner loop
+./scripts/check.sh                 # full gate
+./scripts/check.sh --no-build      # faster loop (skips xcodebuild)
+./scripts/check.sh format lint     # one or more named steps
+./scripts/check.sh test --coverage # unit tests + llvm-cov under coverage/
 swift test --package-path StudyTrackerKit
 ```
 
-Developer tools (Homebrew): `swiftlint`, `shellcheck`. `swift format` ships with the Xcode toolchain.
+**CI.** [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs **separate jobs** on every PR and push to `main`: ShellCheck, package resolve, format, SwiftLint, import boundaries, unit tests (with a downloadable coverage artifact), and the app build. The `All CI gates` job is green only when every step succeeded—use that (or the individual jobs) for branch protection. After agent turns, [`.cursor/hooks/check-on-stop.sh`](.cursor/hooks/check-on-stop.sh) re-runs `./scripts/check.sh --no-build`.
 
-### GitHub Actions
-
-[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs `./scripts/check.sh` on every **pull request** and **push to `main`** (macOS runner). When `CI=true`, the script builds with `CODE_SIGNING_ALLOWED=NO` so the runner does not need an Apple Development Team.
-
-[`.github/dependabot.yml`](.github/dependabot.yml) opens weekly PRs for Swift package pins under `StudyTrackerKit/` and for GitHub Actions versions.
-
-**Xcode (one-time for CI):** the shared scheme `StudyTracker/StudyTracker.xcodeproj/xcshareddata/xcschemes/StudyTracker.xcscheme` must stay committed. In Xcode: **Product → Scheme → Manage Schemes…** → enable **Shared** for `StudyTracker` if you recreate the scheme.
-
-### Cursor stop hook (double-check)
-
-After each **completed** agent turn, `.cursor/hooks/check-on-stop.sh` runs `./scripts/check.sh --no-build` (format, lint, import boundaries, tests). If that fails, Cursor auto-submits a follow-up asking the agent to fix it (up to 3 loops). Success returns no follow-up. Aborted or errored turns are skipped.
-
-The hook skips `xcodebuild` on purpose: signing needs a **Development Team** in Xcode, which the agent must not invent by editing `project.pbxproj`. Before calling a task done, still run the **full** `./scripts/check.sh` once the team is set.
-
-Configured in [`.cursor/hooks.json`](.cursor/hooks.json). Inspect runs in Cursor’s **Hooks** output channel.
+**PR tests.** Logic changes in `StudyTrackerKit` must include unit tests in the same PR covering typical, edge, empty, and invalid inputs where they apply (see `AGENTS.md` and `.cursor/rules/testing-pr-coverage.mdc`).
