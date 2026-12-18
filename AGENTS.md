@@ -2,7 +2,7 @@
 
 Standing instructions for AI coding assistants (Cursor and others) working on Study Tracker. Read this file and `docs/SPEC.md` before doing anything. This file says *how* to work; the spec says *what* to build. If they disagree, this file wins, and you should flag the disagreement so the spec can be corrected.
 
-**Current phase: 1 (activity logger).** The developer updates this line when a phase's acceptance criteria pass. Never work on a later phase.
+**Current phase: 2 (session engine + pomodoro).** The developer updates this line when a phase's acceptance criteria pass. Never work on a later phase.
 
 ## Project in one paragraph
 

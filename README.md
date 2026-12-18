@@ -21,7 +21,7 @@ Standing assistant rules: [`AGENTS.md`](AGENTS.md). Full build specification: [`
 
 Version 1 aims for Phases 0–4 (skeleton through summaries). Later phases add richer signals without changing the core pipeline.
 
-**Current phase: 1 (activity logger).** Planning board: [Study Tracker — Version 1](https://github.com/users/Tofulati/projects/2) (one PR per module into `main`).
+**Current phase: 2 (session engine + pomodoro).** Planning board: [Study Tracker — Version 1](https://github.com/users/Tofulati/projects/2) (one PR per module into `main`).
 
 ## Runtime architecture
 
