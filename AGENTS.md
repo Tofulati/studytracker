@@ -62,14 +62,14 @@ Run the app from Xcode (Run) or launch the built bundle with `open`. Never run t
 7. **Run `./scripts/check.sh`** and fix every failure. Do not weaken lint rules or tests to make it pass.
 8. **Walk through** the nontrivial code: what it does, data flow, edge cases, pitfalls.
 9. **Summarize** what was built, state any assumptions and unverified API behavior, and **ask before continuing** to the next module.
-10. **Ship via pull request:** each finished module (or tightly related doc/CI change) gets its own branch and PR into `main`. CI must pass before merge. Update the [Version 1 project board](https://github.com/users/Tofulati/projects/2) (Todo → In Progress → Done) and link the issue with `Fixes #N` / `Closes #N` in the PR body. Do not push feature work straight to `main` without a PR unless the developer explicitly asks.
+10. **Ship via pull request:** each finished module (or tightly related doc/CI change) gets its own branch and PR into `main`. Open the PR, wait for CI, and **stop** — the developer merges. Never `gh pr merge`, never push feature commits straight to `main`, and never enable auto-merge unless the developer explicitly asks. Update the [Version 1 project board](https://github.com/users/Tofulati/projects/2) (Todo → In Progress while the PR is open; Done after the developer merges) and link the issue with `Fixes #N` / `Closes #N` in the PR body.
 
 ### Pull request conventions
 
 - Branch name: `phase-<n>/<short-module>` (for example `phase-1/studycore`).
 - One module (or one CI/docs concern) per PR when practical.
 - PR body: summary bullets, test plan, linked board issue, and any unverified API assumptions.
-- After merge: mark the board card Done, then start the next module on a fresh branch from updated `main`.
+- After the developer merges: mark the board card Done, pull `main`, then ask before starting the next module.
 
 ## Reuse before writing
 
