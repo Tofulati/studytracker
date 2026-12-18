@@ -63,6 +63,7 @@ let package = Package(
             dependencies: [
                 "StudyStorage",
                 "StudyCore",
+                .product(name: "GRDB", package: "GRDB.swift"),
                 .product(name: "Clocks", package: "swift-clocks"),
             ]
         ),
