@@ -1,0 +1,14 @@
+---
+description: macOS signals and permission rules for StudySignals
+globs: StudyTrackerKit/Sources/StudySignals/**/*.swift
+alwaysApply: false
+---
+
+# StudySignals / permissions
+
+- This is the only package target that imports AppKit-level system frameworks.
+- Every function that touches a macOS API handles failure and returns `nil` or a typed result. Never crash the collector.
+- For C-based APIs (Accessibility, CoreGraphics), add a one-line comment naming the underlying function.
+- A force cast is allowed only inside the single Accessibility helper that needs it, with a comment and a targeted `swiftlint:disable:next`.
+- Run permission tests from Xcode or `open` the `.app` — never from Terminal (TCC attribution).
+- Unit tests never touch the network, camera, screen, or permission-gated APIs. Keep system calls thin; cover them with the manual checklist.

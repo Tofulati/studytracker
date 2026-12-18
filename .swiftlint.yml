@@ -1,0 +1,63 @@
+# Study Tracker SwiftLint config. Format conflicts defer to swift-format (AGENTS.md).
+excluded:
+  - .build
+  - DerivedData
+  - StudyTrackerKit/.build
+  - StudyTracker/StudyTrackerTests
+  - StudyTracker/StudyTrackerUITests
+
+opt_in_rules:
+  - force_unwrapping
+  - empty_count
+  - explicit_init
+  - fatal_error_message
+  - overridden_super_call
+  - toggle_bool
+  - vertical_parameter_alignment_on_call
+
+analyzer_rules:
+  - unused_import
+
+force_cast: error
+force_try: error
+force_unwrapping: error
+
+line_length:
+  warning: 100
+  error: 120
+  ignores_urls: true
+  ignores_comments: true
+
+identifier_name:
+  min_length:
+    warning: 2
+  max_length:
+    warning: 50
+    error: 60
+  excluded:
+    - id
+    - ok
+    - x
+    - y
+    - ts
+
+type_name:
+  min_length: 3
+  max_length:
+    warning: 50
+    error: 60
+
+nesting:
+  type_level: 2
+  function_level: 3
+
+# Disabled: overlap with swift-format (swift-format wins per AGENTS.md)
+disabled_rules:
+  - trailing_whitespace
+  - vertical_whitespace
+  - opening_brace
+  - closing_brace
+  - colon
+  - comma
+  - operator_usage_whitespace
+  - trailing_comma

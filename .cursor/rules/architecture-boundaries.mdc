@@ -1,0 +1,17 @@
+---
+description: StudyTrackerKit import and module boundary rules
+globs: StudyTrackerKit/Sources/**/*.swift
+alwaysApply: false
+---
+
+# Architecture boundaries
+
+- `StudyCore` imports **Foundation only**. Models and protocols live here.
+- Only `StudySignals` imports system frameworks (AppKit, ApplicationServices, CoreGraphics, AVFoundation, Vision, ScreenCaptureKit).
+- Only `StudyStorage` imports GRDB.
+- No sideways library imports. Targets depend on `StudyCore` protocols; the app wires concretes in `AppEnvironment`.
+- Logic never reads the clock directly: no `Date()` or `Date.now` outside `StudyCore/TimeSource.swift`. Inject `TimeSource` or `Clock`.
+- No global mutable state or singletons. Pass dependencies into initializers.
+- `Pomodoro.swift` is pure: no I/O, UI, or clock reads.
+- Prompt text lives only in `StudyLLM/Prompts.swift`.
+- `scripts/check.sh` enforces these with a text check. A failing boundary means the design is wrong — ask before editing the script.
