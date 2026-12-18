@@ -10,6 +10,10 @@ import os
 final class AppModel {
     /// UserDefaults key for the last typed session goal.
     static let lastGoalKey = "lastGoal"
+    private static let focusSecondsKey = "timing.focusSeconds"
+    private static let breakSecondsKey = "timing.breakSeconds"
+    private static let longBreakSecondsKey = "timing.longBreakSeconds"
+    private static let idleSecondsKey = "timing.idleSeconds"
 
     /// Shared composition root when bootstrap succeeded.
     let environment: AppEnvironment?
@@ -23,6 +27,8 @@ final class AppModel {
     private(set) var statusMessage: String?
     /// Draft goal bound to the in-panel start form.
     var goalDraft: String = ""
+    /// Focus / break / idle lengths applied on the next `startSession`.
+    var timing: SessionTimingSettings
 
     /// Menu-bar title derived from the current snapshot (spec §11).
     var menuBarTitle: String { MenuBarTitle.text(for: snapshot) }
@@ -38,6 +44,7 @@ final class AppModel {
     init(environment: AppEnvironment) {
         self.environment = environment
         self.bootstrapError = nil
+        self.timing = Self.loadTiming()
         goalDraft = UserDefaults.standard.string(forKey: Self.lastGoalKey) ?? ""
         refreshAccessibilityStatus()
     }
@@ -47,6 +54,7 @@ final class AppModel {
         self.environment = nil
         self.bootstrapError = bootstrapError
         self.accessibilityTrusted = false
+        self.timing = .productionDefaults
     }
 
     /// Opens the live environment, or returns a model that shows the error in the menu.
@@ -93,6 +101,26 @@ final class AppModel {
         goalDraft = UserDefaults.standard.string(forKey: Self.lastGoalKey) ?? goalDraft
     }
 
+    /// Writes the current timing fields to UserDefaults (clamped).
+    func saveTiming() {
+        persistTiming()
+        statusMessage = "Settings saved"
+    }
+
+    /// Restores production 25 / 5 / 15 / 120s defaults.
+    func resetTimingToDefaults() {
+        timing = .productionDefaults
+        persistTiming()
+        statusMessage = "Restored defaults"
+    }
+
+    /// Applies short intervals for manual Phase 2 checklist runs.
+    func applyDebugFastTiming() {
+        timing = .debugFast
+        persistTiming()
+        statusMessage = "Debug timings: 15s / 5s / 10s, idle 8s"
+    }
+
     /// Starts a session with the drafted goal and begins the 1s tick loop.
     func startSession() async {
         guard let environment else {
@@ -107,9 +135,11 @@ final class AppModel {
         guard !isSessionActive else { return }
 
         await environment.notifier.requestAuthorizationIfNeeded()
+        persistTiming()
 
         do {
-            let next = try await environment.engine.startSession(goal: trimmed)
+            let next = try await environment.engine.startSession(
+                goal: trimmed, timing: timing)
             UserDefaults.standard.set(trimmed, forKey: Self.lastGoalKey)
             apply(next)
             statusMessage = nil
@@ -231,5 +261,28 @@ final class AppModel {
         } catch {
             logger.error("handleDidWake failed: \(String(describing: error), privacy: .public)")
         }
+    }
+
+    private func persistTiming() {
+        timing = timing.sanitized()
+        let defaults = UserDefaults.standard
+        defaults.set(timing.focusSeconds, forKey: Self.focusSecondsKey)
+        defaults.set(timing.breakSeconds, forKey: Self.breakSecondsKey)
+        defaults.set(timing.longBreakSeconds, forKey: Self.longBreakSecondsKey)
+        defaults.set(timing.idleSeconds, forKey: Self.idleSecondsKey)
+    }
+
+    private static func loadTiming() -> SessionTimingSettings {
+        let defaults = UserDefaults.standard
+        let production = SessionTimingSettings.productionDefaults
+        guard defaults.object(forKey: focusSecondsKey) != nil else {
+            return production
+        }
+        return SessionTimingSettings(
+            focusSeconds: defaults.integer(forKey: focusSecondsKey),
+            breakSeconds: defaults.integer(forKey: breakSecondsKey),
+            longBreakSeconds: defaults.integer(forKey: longBreakSecondsKey),
+            idleSeconds: defaults.integer(forKey: idleSecondsKey)
+        ).sanitized()
     }
 }

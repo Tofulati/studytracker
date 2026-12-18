@@ -32,9 +32,8 @@ struct SessionEngineTypicalTests {
 
         let snap = try await engine.startSession(
             goal: "Review B-trees",
-            focusMinutes: 1,
-            breakMinutes: 1,
-            longBreakMinutes: 1
+            timing: SessionTimingSettings(
+                focusSeconds: 60, breakSeconds: 60, longBreakSeconds: 60, idleSeconds: 120)
         )
         #expect(snap.goal == "Review B-trees")
         #expect(snap.sessionID != nil)
@@ -77,9 +76,8 @@ struct SessionEngineTypicalTests {
 
         let snap0 = try await engine.startSession(
             goal: "lab",
-            focusMinutes: 1,
-            breakMinutes: 1,
-            longBreakMinutes: 1
+            timing: SessionTimingSettings(
+                focusSeconds: 60, breakSeconds: 60, longBreakSeconds: 60, idleSeconds: 120)
         )
         #expect(snap0.remaining == 60)
 
@@ -114,7 +112,9 @@ struct SessionEngineTypicalTests {
             )
         )
         _ = try await engine.startSession(
-            goal: "g", focusMinutes: 1, breakMinutes: 1, longBreakMinutes: 1)
+            goal: "g",
+            timing: SessionTimingSettings(
+                focusSeconds: 60, breakSeconds: 60, longBreakSeconds: 60, idleSeconds: 120))
         time.advance(by: 10)
         let paused = try await engine.pause()
         guard case .paused(let from, let remaining) = paused.pomodoroState else {
@@ -156,7 +156,9 @@ struct SessionEngineEdgeTests {
             )
         )
         _ = try await engine.startSession(
-            goal: "g", focusMinutes: 1, breakMinutes: 1, longBreakMinutes: 1)
+            goal: "g",
+            timing: SessionTimingSettings(
+                focusSeconds: 60, breakSeconds: 60, longBreakSeconds: 60, idleSeconds: 30))
         idle.seconds = 30
         let snap = try await engine.tick()
         guard case .paused = snap.pomodoroState else {
@@ -185,9 +187,8 @@ struct SessionEngineEdgeTests {
         )
         let started = try await engine.startSession(
             goal: "g",
-            focusMinutes: 1,
-            breakMinutes: 1,
-            longBreakMinutes: 1
+            timing: SessionTimingSettings(
+                focusSeconds: 60, breakSeconds: 60, longBreakSeconds: 60, idleSeconds: 120)
         )
         let id = try #require(started.sessionID)
 
@@ -302,11 +303,11 @@ struct SessionEngineEmptyInvalidTests {
                 notifier: RecordingNotifier()
             )
         )
-        _ = try await engine.startSession(
-            goal: "a", focusMinutes: 1, breakMinutes: 1, longBreakMinutes: 1)
+        let short = SessionTimingSettings(
+            focusSeconds: 60, breakSeconds: 60, longBreakSeconds: 60, idleSeconds: 120)
+        _ = try await engine.startSession(goal: "a", timing: short)
         await #expect(throws: SessionEngine.EngineError.sessionAlreadyActive) {
-            try await engine.startSession(
-                goal: "b", focusMinutes: 1, breakMinutes: 1, longBreakMinutes: 1)
+            try await engine.startSession(goal: "b", timing: short)
         }
         _ = try await engine.endSession()
     }
@@ -327,7 +328,9 @@ struct SessionEngineEmptyInvalidTests {
             )
         )
         _ = try await engine.startSession(
-            goal: "g", focusMinutes: 1, breakMinutes: 1, longBreakMinutes: 1)
+            goal: "g",
+            timing: SessionTimingSettings(
+                focusSeconds: 60, breakSeconds: 60, longBreakSeconds: 60, idleSeconds: 120))
         let snap = try await engine.skip()
         #expect(snap.cyclesDone == 1)
         guard case .shortBreak = snap.pomodoroState else {
