@@ -65,3 +65,7 @@ fastlane/test_output
 *.swp
 *~
 .vscode/
+
+# Impeccable (local consent / machine-specific; keep config.json + PRODUCT.md)
+.impeccable/config.local.json
+

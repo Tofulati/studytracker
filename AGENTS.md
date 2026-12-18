@@ -2,7 +2,7 @@
 
 Standing instructions for AI coding assistants (Cursor and others) working on Study Tracker. Read this file and `docs/SPEC.md` before doing anything. This file says *how* to work; the spec says *what* to build. If they disagree, this file wins, and you should flag the disagreement so the spec can be corrected.
 
-**Current phase: 2 (session engine + pomodoro).** The developer updates this line when a phase's acceptance criteria pass. Never work on a later phase.
+**Current phase: 3 (classifier + nudges).** The developer updates this line when a phase's acceptance criteria pass. Never work on a later phase.
 
 ## Project in one paragraph
 
@@ -103,6 +103,7 @@ Adding any other dependency, or using an approved one in a new target, requires 
 - `Pomodoro.swift` is pure: no I/O, no UI, no clock reads.
 - Prompt text lives only in `StudyLLM/Prompts.swift`.
 - The UI never touches the database. It goes through the engine and the app model.
+- UI and visual design work uses **Impeccable** (`.cursor/skills/impeccable/`, `/impeccable …`); see `.cursor/rules/impeccable-ui.mdc`.
 - Concurrency: UI state is `@MainActor`. Long work runs in structured tasks or actors. No `Task.detached` or discarded task handles without a written reason. No scattered `DispatchQueue.main.async`.
 
 `scripts/check.sh` enforces the import rules with a text check. A failing boundary check means the design is wrong, not that the check should be edited.

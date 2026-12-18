@@ -11,3 +11,9 @@ alwaysApply: false
 - UI state is `@MainActor`. The UI never touches the database; go through the engine and app model.
 - No `Task.detached` or discarded task handles without a written reason. No scattered `DispatchQueue.main.async`.
 - Logging uses `os.Logger`. Window titles, URLs, and user text only at `debug` with `privacy: .private`.
+
+## Impeccable (required for UI)
+
+- Any visual or interaction design work (layout, typography, color, motion, empty states, polish, new panels/windows) must go through **Impeccable**: read `.cursor/skills/impeccable/SKILL.md`, run `impeccable context`, then the matching `/impeccable` command (e.g. `polish`, `critique`, `new-work`, `document`).
+- Honor `PRODUCT.md` and, when present, `DESIGN.md`. Do not invent a parallel visual system outside Impeccable.
+- Prefer a dedicated design chat with `/impeccable …` over ad-hoc styling in feature PRs.
