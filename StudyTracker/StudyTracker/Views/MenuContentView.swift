@@ -32,9 +32,10 @@ struct MenuContentView: View {
 
             statusSection
 
-            Divider()
-
-            settingsSection
+            if model.bootstrapError == nil {
+                Divider()
+                settingsSection
+            }
 
             Divider()
 

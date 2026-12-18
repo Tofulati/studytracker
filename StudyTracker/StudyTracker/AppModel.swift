@@ -111,21 +111,30 @@ final class AppModel {
 
     /// Writes the current timing fields to UserDefaults (clamped).
     func saveTiming() {
-        persistTiming()
+        guard persistTiming() else {
+            statusMessage = "Cannot save settings: app failed to start"
+            return
+        }
         statusMessage = "Settings saved"
     }
 
     /// Restores production 25 / 5 / 15 / 120s defaults.
     func resetTimingToDefaults() {
         timing = .productionDefaults
-        persistTiming()
+        guard persistTiming() else {
+            statusMessage = "Cannot save settings: app failed to start"
+            return
+        }
         statusMessage = "Restored defaults"
     }
 
     /// Applies short intervals for manual Phase 2 checklist runs.
     func applyDebugFastTiming() {
         timing = .debugFast
-        persistTiming()
+        guard persistTiming() else {
+            statusMessage = "Cannot save settings: app failed to start"
+            return
+        }
         statusMessage = "Debug timings: 15s / 5s / 10s, idle 8s"
     }
 
@@ -143,7 +152,7 @@ final class AppModel {
         guard !isSessionActive else { return }
 
         await environment.notifier.requestAuthorizationIfNeeded()
-        persistTiming()
+        _ = persistTiming()
 
         do {
             let next = try await environment.engine.startSession(
@@ -177,11 +186,19 @@ final class AppModel {
         await mutateEngine { try await $0.skip() }
     }
 
-    /// End the session and stop the tick loop.
+    /// End the session and stop the tick loop (only on success).
     func endSession() async {
-        await mutateEngine { try await $0.endSession() }
-        stopTickLoop()
-        debugLog.append("session ended")
+        guard let environment else { return }
+        do {
+            apply(try await environment.engine.endSession())
+            statusMessage = nil
+            stopTickLoop()
+            debugLog.append("session ended")
+        } catch {
+            statusMessage = error.localizedDescription
+            logger.error("endSession failed: \(String(describing: error), privacy: .public)")
+            debugLog.append("session end failed: \(error.localizedDescription)")
+        }
     }
 
     /// Ends any active session before quit.
@@ -275,13 +292,17 @@ final class AppModel {
         }
     }
 
-    private func persistTiming() {
+    /// Persists sanitized timing. Returns `false` when bootstrap failed (no env).
+    @discardableResult
+    private func persistTiming() -> Bool {
+        guard environment != nil else { return false }
         timing = timing.sanitized()
         let defaults = UserDefaults.standard
         defaults.set(timing.focusSeconds, forKey: Self.focusSecondsKey)
         defaults.set(timing.breakSeconds, forKey: Self.breakSecondsKey)
         defaults.set(timing.longBreakSeconds, forKey: Self.longBreakSecondsKey)
         defaults.set(timing.idleSeconds, forKey: Self.idleSecondsKey)
+        return true
     }
 
     private static func loadTiming() -> SessionTimingSettings {
