@@ -2,10 +2,9 @@ import AppKit
 import StudySession
 import SwiftUI
 
-/// Menu-bar panel: session controls, Accessibility status, quit (spec §11 Phase 2 subset).
+/// Menu-bar panel: all session interaction lives here (no pop-out windows).
 struct MenuContentView: View {
     @Bindable var model: AppModel
-    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -19,11 +18,7 @@ struct MenuContentView: View {
             } else if model.isSessionActive {
                 sessionSection
             } else {
-                Button("Start session…") {
-                    model.presentStartSession()
-                    openWindow(id: AppWindowID.startSession)
-                }
-                .keyboardShortcut("n", modifiers: [.command])
+                startSessionSection
             }
 
             if let status = model.statusMessage {
@@ -49,6 +44,34 @@ struct MenuContentView: View {
         }
         .padding(12)
         .frame(minWidth: 260)
+        .onAppear {
+            model.prepareStartForm()
+        }
+    }
+
+    /// Goal entry and Start — stays inside the menu-bar panel.
+    @ViewBuilder
+    private var startSessionSection: some View {
+        Text("Start session")
+            .font(.headline)
+
+        Text("What are you working on?")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+
+        TextField("Goal", text: $model.goalDraft)
+            .textFieldStyle(.roundedBorder)
+            .onSubmit {
+                Task { await model.startSession() }
+            }
+
+        Button("Start") {
+            Task { await model.startSession() }
+        }
+        .keyboardShortcut(.defaultAction)
+        .disabled(
+            model.goalDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                || model.isSessionActive)
     }
 
     @ViewBuilder
@@ -119,9 +142,4 @@ struct MenuContentView: View {
         }
         // Ollama / model status arrive in Phase 3+.
     }
-}
-
-/// Stable window identifiers used with `openWindow` / `Window`.
-enum AppWindowID {
-    static let startSession = "start-session"
 }

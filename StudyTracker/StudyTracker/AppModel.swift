@@ -21,10 +21,8 @@ final class AppModel {
     private(set) var accessibilityTrusted = false
     /// Short status / error line shown in the panel.
     private(set) var statusMessage: String?
-    /// Draft goal bound to the start-session window.
+    /// Draft goal bound to the in-panel start form.
     var goalDraft: String = ""
-    /// Whether the start-session window should be shown.
-    var isStartSessionPresented = false
 
     /// Menu-bar title derived from the current snapshot (spec §11).
     var menuBarTitle: String { MenuBarTitle.text(for: snapshot) }
@@ -90,11 +88,9 @@ final class AppModel {
         refreshAccessibilityStatus()
     }
 
-    /// Opens the start-session flow (panel → window).
-    func presentStartSession() {
+    /// Prefills the in-panel goal field from the last session goal.
+    func prepareStartForm() {
         goalDraft = UserDefaults.standard.string(forKey: Self.lastGoalKey) ?? goalDraft
-        isStartSessionPresented = true
-        NSApp.activate(ignoringOtherApps: true)
     }
 
     /// Starts a session with the drafted goal and begins the 1s tick loop.
@@ -116,7 +112,6 @@ final class AppModel {
             let next = try await environment.engine.startSession(goal: trimmed)
             UserDefaults.standard.set(trimmed, forKey: Self.lastGoalKey)
             apply(next)
-            isStartSessionPresented = false
             statusMessage = nil
             startTickLoop()
             logger.info("Started session \(next.sessionID ?? -1, privacy: .public)")

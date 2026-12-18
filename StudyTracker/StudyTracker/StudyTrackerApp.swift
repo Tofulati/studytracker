@@ -1,7 +1,6 @@
-import AppKit
 import SwiftUI
 
-/// Menu-bar entry point: timer title, session panel, start-session window.
+/// Menu-bar entry point: timer title and in-panel session controls.
 @main
 struct StudyTrackerApp: App {
     @State private var model = AppModel.live()
@@ -16,11 +15,5 @@ struct StudyTrackerApp: App {
             Text(model.menuBarTitle)
         }
         .menuBarExtraStyle(.window)
-
-        Window("Start Session", id: AppWindowID.startSession) {
-            StartSessionView(model: model)
-        }
-        .windowResizability(.contentSize)
-        .defaultPosition(.center)
     }
 }
