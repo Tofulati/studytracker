@@ -5,43 +5,6 @@ import StudyCore
 ///
 /// Distraction nudges (Phase 3) and summarizer kickoff (Phase 4) are intentionally absent.
 public actor SessionEngine {
-    /// UI-facing snapshot of the running session.
-    public struct Snapshot: Equatable, Sendable {
-        /// Database id while a session is open.
-        public var sessionID: Int64?
-        /// Declared goal, or `nil` when idle.
-        public var goal: String?
-        /// Current pomodoro machine state.
-        public var pomodoroState: Pomodoro.State
-        /// Seconds left in the timed or paused phase.
-        public var remaining: TimeInterval?
-        /// Completed focus intervals persisted for this session.
-        public var cyclesDone: Int
-        /// Collector stamp used when the user is not idle (`focus` or `break`).
-        public var collectorPhase: Phase
-        /// Why the timer is waiting for an explicit user choice (idle return or wake).
-        public var pendingDecision: PendingDecision
-
-        /// Whether a session row is open.
-        public var isSessionActive: Bool { sessionID != nil }
-    }
-
-    /// Decisions the UI must resolve before the timer continues.
-    public enum PendingDecision: Equatable, Sendable {
-        case none
-        /// Idle threshold crossed; user returned — resume or end.
-        case idleReturn
-        /// Machine woke from sleep — resume or end.
-        case afterWake
-    }
-
-    /// Failures from session lifecycle calls.
-    public enum EngineError: Error, Equatable, Sendable {
-        case sessionAlreadyActive
-        case noActiveSession
-        case missingSessionID
-    }
-
     private let sessions: any SessionStore
     private let events: any EventStore
     private let timeSource: any TimeSource

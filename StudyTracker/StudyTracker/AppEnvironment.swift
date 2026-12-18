@@ -1,5 +1,6 @@
 import Foundation
 import StudyCore
+import StudySession
 import StudySignals
 import StudyStorage
 import os
@@ -12,22 +13,39 @@ struct AppEnvironment: Sendable {
     let sessions: any SessionStore
     /// Event merge store (wrapped with logging in live builds).
     let events: any EventStore
-    /// TCC permission checks (Accessibility in Phase 1).
+    /// TCC permission checks (Accessibility in Phase 1+).
     let permissions: any PermissionChecking
+    /// Live session coordinator (pomodoro + collector + idle).
+    let engine: SessionEngine
+    /// Local notification delivery; auth is requested on first session start.
+    let notifier: NotificationCenterClient
 
     private let logger = Logger(subsystem: "tofulati.StudyTracker", category: "AppEnvironment")
 
-    /// Opens the on-disk database and wires system signal + storage implementations.
+    /// Opens the on-disk database and wires system signal + storage + session engine.
     static func live() throws -> AppEnvironment {
         let pool = try StudyDatabase.openPool()
         let sessions = SessionRepository(db: pool)
         let rawEvents = EventRepository(db: pool)
         let events = LoggingEventStore.withOSLogger(inner: rawEvents)
-        return AppEnvironment(
-            timeSource: SystemTimeSource(),
+        let timeSource = SystemTimeSource()
+        let notifier = NotificationCenterClient()
+        let collector = Collector.system(events: events, timeSource: timeSource)
+        let engine = SessionEngine(
             sessions: sessions,
             events: events,
-            permissions: SystemPermissions()
+            timeSource: timeSource,
+            idleTime: SystemIdleTime(),
+            collector: collector,
+            notifier: notifier
+        )
+        return AppEnvironment(
+            timeSource: timeSource,
+            sessions: sessions,
+            events: events,
+            permissions: SystemPermissions(),
+            engine: engine,
+            notifier: notifier
         )
     }
 
@@ -43,55 +61,13 @@ struct AppEnvironment: Sendable {
         return status == .granted
     }
 
-    /// Ends leftover open sessions from a prior crash so debug runs stay tidy.
+    /// Ends leftover open sessions from a prior crash via the engine.
     func closeUnfinishedSessions() async throws {
-        let unfinished = try await sessions.unfinishedSessions()
-        let now = timeSource.now
-        for session in unfinished {
-            guard let id = session.id else { continue }
-            try await events.closeCurrentEvent(sessionID: id, at: now)
-            _ = try await sessions.endSession(id: id, at: now)
-            logger.info("Closed unfinished session \(id, privacy: .public)")
-        }
-    }
-
-    /// Creates a session and returns its database id.
-    func createDebugSession(goal: String) async throws -> Int64 {
-        let session = try await sessions.createSession(
-            goal: goal,
-            startedAt: timeSource.now,
-            focusMinutes: 25,
-            breakMinutes: 5,
-            longBreakMinutes: 15
-        )
-        guard let sessionID = session.id else {
-            throw DebugSessionError.missingSessionID
-        }
-        return sessionID
-    }
-
-    /// Runs the system collector until the calling task is cancelled.
-    func runCollector(sessionID: Int64) async {
-        let collector = Collector.system(events: events, timeSource: timeSource)
-        await collector.run(sessionID: sessionID)
-    }
-
-    /// Closes the open event and ends the session.
-    func endDebugSession(sessionID: Int64) async throws {
-        let now = timeSource.now
-        try await events.closeCurrentEvent(sessionID: sessionID, at: now)
-        _ = try await sessions.endSession(id: sessionID, at: now)
-    }
-}
-
-/// Failures from Phase 1 debug session helpers on `AppEnvironment`.
-enum DebugSessionError: Error, LocalizedError {
-    case missingSessionID
-
-    var errorDescription: String? {
-        switch self {
-        case .missingSessionID:
-            return "Session insert returned no id"
+        let closed = try await engine.closeUnfinishedSessions()
+        for session in closed {
+            if let id = session.id {
+                logger.info("Closed unfinished session \(id, privacy: .public)")
+            }
         }
     }
 }
