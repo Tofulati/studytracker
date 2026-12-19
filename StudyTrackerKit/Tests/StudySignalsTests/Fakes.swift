@@ -43,6 +43,10 @@ struct IngestRecord: Sendable {
     var pollInterval: TimeInterval
 }
 
+enum FakeEventStoreError: Error {
+    case notFound
+}
+
 actor FakeEventStore: EventStore {
     private(set) var observations: [IngestRecord] = []
     private(set) var closedAt: [Int64: Date] = [:]
@@ -87,6 +91,37 @@ actor FakeEventStore: EventStore {
 
     func events(sessionID: Int64) async throws -> [Event] {
         eventsBySession[sessionID] ?? []
+    }
+
+    func setLabel(
+        eventID: Int64,
+        label: Label,
+        source: LabelSource?
+    ) async throws -> Event {
+        for (sessionID, events) in eventsBySession {
+            guard let index = events.firstIndex(where: { $0.id == eventID }) else {
+                continue
+            }
+            var list = events
+            let current = list[index]
+            let updated = Event(
+                id: current.id,
+                sessionID: current.sessionID,
+                start: current.start,
+                end: current.end,
+                appName: current.appName,
+                bundleID: current.bundleID,
+                windowTitle: current.windowTitle,
+                url: current.url,
+                phase: current.phase,
+                label: label,
+                labelSource: source
+            )
+            list[index] = updated
+            eventsBySession[sessionID] = list
+            return updated
+        }
+        throw FakeEventStoreError.notFound
     }
 
     func observationCount() -> Int { observations.count }

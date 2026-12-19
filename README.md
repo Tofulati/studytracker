@@ -63,6 +63,8 @@ Thin Xcode app target + one local Swift package. Library targets depend on `Stud
 
 **Project:** `StudyTracker/StudyTracker.xcodeproj` (scheme `StudyTracker` must stay shared for CI). Run from Xcode or `open` the built `.app`; do not launch the inner binary from Terminal (TCC attribution).
 
+**Ollama.** Classification talks to localhost only. Set `OLLAMA_URL` (default `http://localhost:11434`) and `OLLAMA_MODEL` in the Xcode scheme. There is no model name default in code; if `OLLAMA_MODEL` is unset, rule matches still label events and the LLM stage returns `unknown`.
+
 **Logs.** Menu-bar Settings → **Debug log** mirrors recent ingest/session lines in the panel. System `os.Logger` output (including `debug` titles):
 
 ```bash

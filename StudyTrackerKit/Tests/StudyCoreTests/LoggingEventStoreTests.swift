@@ -46,6 +46,46 @@ private actor RecordingEventStore: EventStore {
         listedSessions.append(sessionID)
         return eventsBySession[sessionID] ?? []
     }
+
+    func setLabel(
+        eventID: Int64,
+        label: Label,
+        source: LabelSource?
+    ) async throws -> Event {
+        labeled.append(LabelWrite(eventID: eventID, label: label, source: source))
+        for (sessionID, events) in eventsBySession {
+            guard let index = events.firstIndex(where: { $0.id == eventID }) else {
+                continue
+            }
+            var list = events
+            let current = list[index]
+            let updated = Event(
+                id: current.id,
+                sessionID: current.sessionID,
+                start: current.start,
+                end: current.end,
+                appName: current.appName,
+                bundleID: current.bundleID,
+                windowTitle: current.windowTitle,
+                url: current.url,
+                phase: current.phase,
+                label: label,
+                labelSource: source
+            )
+            list[index] = updated
+            eventsBySession[sessionID] = list
+            return updated
+        }
+        throw TestStoreError.boom
+    }
+
+    private(set) var labeled: [LabelWrite] = []
+}
+
+private struct LabelWrite: Equatable {
+    var eventID: Int64
+    var label: Label
+    var source: LabelSource?
 }
 
 private enum TestStoreError: Error {
@@ -168,6 +208,39 @@ struct LoggingEventStoreTests {
         #expect(closed.count == 1)
         #expect(closed[0].0 == 3)
         #expect(closed[0].1 == ended)
+    }
+
+    @Test("setLabel forwards without calling onIngest")
+    func setLabelDoesNotLog() async throws {
+        let inner = RecordingEventStore()
+        let box = IngestBox()
+        let store = LoggingEventStore(inner: inner) { event in
+            box.events.append(event)
+        }
+        let observation = Observation(
+            timestamp: Date(unixSeconds: 10),
+            appName: "Xcode",
+            bundleID: "com.apple.dt.Xcode",
+            windowTitle: "App.swift",
+            url: nil,
+            idleSeconds: 0
+        )
+        let event = try await store.ingest(
+            observation,
+            sessionID: 1,
+            phase: .focus,
+            pollInterval: 3
+        )
+        let eventID = try #require(event.id)
+        let labeled = try await store.setLabel(
+            eventID: eventID,
+            label: .onTask,
+            source: .rule
+        )
+        #expect(labeled.label == .onTask)
+        #expect(labeled.labelSource == .rule)
+        #expect(box.events.count == 1)
+        #expect(await inner.labeled.count == 1)
     }
 }
 

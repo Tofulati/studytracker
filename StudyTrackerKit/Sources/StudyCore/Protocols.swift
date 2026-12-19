@@ -18,6 +18,16 @@ public protocol EventStore: Sendable {
 
     /// All events for a session, ordered by `start` ascending.
     func events(sessionID: Int64) async throws -> [Event]
+
+    /// Writes `label` and `source` onto an existing event.
+    ///
+    /// A stored `user` source is left unchanged unless the new source is also `user`.
+    @discardableResult
+    func setLabel(
+        eventID: Int64,
+        label: Label,
+        source: LabelSource?
+    ) async throws -> Event
 }
 
 /// Creates and closes study sessions.

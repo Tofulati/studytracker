@@ -63,7 +63,7 @@ public struct EventRepository: EventStore, Sendable {
                 windowTitle: observation.windowTitle,
                 url: observation.url,
                 phase: phase.rawValue,
-                label: nil,
+                label: Label.unknown.rawValue,
                 labelSource: nil
             )
             try inserted.insert(database)
@@ -100,6 +100,27 @@ public struct EventRepository: EventStore, Sendable {
                 .order(Column("start_ts"), Column("id"))
                 .fetchAll(database)
                 .map { try $0.toDomain() }
+        }
+    }
+
+    /// Writes `label` / `source` onto `eventID`, keeping an existing user label.
+    @discardableResult
+    public func setLabel(
+        eventID: Int64,
+        label: Label,
+        source: LabelSource?
+    ) async throws -> Event {
+        try await db.write { database in
+            guard var record = try EventRecord.fetchOne(database, id: eventID) else {
+                throw StorageError.eventNotFound(eventID)
+            }
+            if record.labelSource == LabelSource.user.rawValue, source != .user {
+                return try record.toDomain()
+            }
+            record.label = label.rawValue
+            record.labelSource = source?.rawValue
+            try record.update(database)
+            return try record.toDomain()
         }
     }
 }

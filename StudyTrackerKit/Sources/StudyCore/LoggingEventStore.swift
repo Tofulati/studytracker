@@ -41,4 +41,14 @@ public struct LoggingEventStore: EventStore {
     public func events(sessionID: Int64) async throws -> [Event] {
         try await inner.events(sessionID: sessionID)
     }
+
+    /// Forwards to `inner` without logging (no new event row).
+    @discardableResult
+    public func setLabel(
+        eventID: Int64,
+        label: Label,
+        source: LabelSource?
+    ) async throws -> Event {
+        try await inner.setLabel(eventID: eventID, label: label, source: source)
+    }
 }
