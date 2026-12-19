@@ -1,5 +1,7 @@
 import Foundation
+import StudyClassify
 import StudyCore
+import StudyLLM
 import StudySession
 import StudySignals
 import StudyStorage
@@ -29,8 +31,32 @@ struct AppEnvironment: Sendable {
         let pool = try StudyDatabase.openPool()
         let sessions = SessionRepository(db: pool)
         let rawEvents = EventRepository(db: pool)
-        let events = LoggingEventStore.withOSLogger(inner: rawEvents, debugLog: debugLog)
         let timeSource = SystemTimeSource()
+        let ollama = OllamaClient(baseURL: OllamaClient.baseURLFromEnvironment())
+        let model = OllamaClient.modelFromEnvironment()
+        if model.isEmpty {
+            Logger(subsystem: "tofulati.StudyTracker", category: "AppEnvironment")
+                .warning(
+                    "OLLAMA_MODEL is unset; LLM classification will return unknown"
+                )
+        }
+        let llm = LLMClassifier(
+            client: ollama,
+            model: model,
+            promptMessages: Prompts.classificationMessages
+        )
+        let classifier = Classifier(
+            ruleStore: RuleRepository(db: pool),
+            cache: ClassificationCacheRepository(db: pool),
+            llm: llm,
+            timeSource: timeSource
+        )
+        let labeledEvents = EventLabeler(
+            inner: rawEvents,
+            sessions: sessions,
+            classifier: classifier
+        )
+        let events = LoggingEventStore.withOSLogger(inner: labeledEvents, debugLog: debugLog)
         let notifier = NotificationCenterClient()
         let collector = Collector.system(events: events, timeSource: timeSource)
         let engine = SessionEngine(

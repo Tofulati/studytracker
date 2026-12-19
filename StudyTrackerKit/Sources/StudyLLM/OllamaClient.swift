@@ -82,6 +82,13 @@ public struct OllamaClient: OllamaChatting, Sendable {
         return url
     }
 
+    /// Resolves `OLLAMA_MODEL` from the environment. Empty when unset (spec: no code default).
+    public static func modelFromEnvironment(
+        _ environment: [String: String] = ProcessInfo.processInfo.environment
+    ) -> String {
+        environment["OLLAMA_MODEL"]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    }
+
     /// `true` when the host is loopback (`localhost`, `127.0.0.1`, or `::1`).
     public static func isLoopbackURL(_ url: URL) -> Bool {
         guard let host = url.host?.lowercased() else { return false }
