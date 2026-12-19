@@ -100,6 +100,13 @@ let package = Package(
             ]
         ),
         .testTarget(
+            name: "EvalClassifierTests",
+            dependencies: [
+                "EvalClassifier",
+                "StudyCore",
+            ]
+        ),
+        .testTarget(
             name: "StudyIntegrationTests",
             dependencies: [
                 "StudyCore",
