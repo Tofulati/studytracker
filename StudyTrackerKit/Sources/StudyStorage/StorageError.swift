@@ -6,4 +6,6 @@ public enum StorageError: Error, Sendable, Equatable {
     case sessionNotFound(Int64)
     /// A stored column value could not be mapped to a StudyCore type.
     case invalidRow(String)
+    /// A write was rejected because the value is not allowed by the schema.
+    case invalidWrite(String)
 }
