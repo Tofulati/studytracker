@@ -305,4 +305,10 @@ public enum StudyDefaults: Sendable {
     public static let breakMinutes: Int = 5
     /// Default long break length in minutes.
     public static let longBreakMinutes: Int = 15
+    /// Seconds of continuous off-task activity before the first distraction nudge.
+    public static let nudgeGrace: TimeInterval = 30
+    /// Seconds of off-task time in one focus interval that also trigger a nudge.
+    public static let nudgeAccumulation: TimeInterval = 90
+    /// Minimum seconds between distraction nudges.
+    public static let nudgeCooldown: TimeInterval = 120
 }

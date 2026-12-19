@@ -1,9 +1,11 @@
 import Foundation
+import OSLog
 import StudyCore
 
 /// Coordinates a live study session: storage, pomodoro, collector phase, idle/sleep pauses.
 ///
-/// Distraction nudges (Phase 3) and summarizer kickoff (Phase 4) are intentionally absent.
+/// Distraction nudges run on `tick` from labeled events. Summarizer kickoff (Phase 4)
+/// is intentionally absent.
 public actor SessionEngine {
     private let sessions: any SessionStore
     private let events: any EventStore
@@ -12,6 +14,7 @@ public actor SessionEngine {
     private let collector: any ActivityCollecting
     private let notifier: any UserNotifying
     private var idleThreshold: TimeInterval
+    private let logger = Logger(subsystem: "tofulati.StudyTracker", category: "SessionEngine")
 
     private var pomodoro: Pomodoro
     private var sessionID: Int64?
@@ -19,6 +22,8 @@ public actor SessionEngine {
     private var collectorPhase: Phase = .focus
     private var pendingDecision: PendingDecision = .none
     private var collectorTask: Task<Void, Never>?
+    private var nudgePolicy: NudgePolicy
+    private var focusIntervalStartedAt: Date?
 
     /// Creates an engine with injected kit dependencies.
     public init(
@@ -29,7 +34,8 @@ public actor SessionEngine {
         collector: any ActivityCollecting,
         notifier: any UserNotifying,
         idleThreshold: TimeInterval = StudyDefaults.idleThreshold,
-        pomodoroConfig: Pomodoro.Config = Pomodoro.Config()
+        pomodoroConfig: Pomodoro.Config = Pomodoro.Config(),
+        nudgeConfig: NudgePolicy.Config = .production
     ) {
         self.sessions = sessions
         self.events = events
@@ -39,6 +45,7 @@ public actor SessionEngine {
         self.notifier = notifier
         self.idleThreshold = idleThreshold
         self.pomodoro = Pomodoro(config: pomodoroConfig)
+        self.nudgePolicy = NudgePolicy(config: nudgeConfig)
     }
 
     /// Current snapshot for the menu bar / panel.
@@ -88,6 +95,10 @@ public actor SessionEngine {
         collectorTask = Task {
             await collector.run(sessionID: id, activePhase: { box.value })
         }
+
+        nudgePolicy.reset()
+        focusIntervalStartedAt = now
+        nudgePolicy.beginFocusInterval()
 
         return makeSnapshot()
     }
@@ -144,6 +155,8 @@ public actor SessionEngine {
         goal = nil
         pendingDecision = .none
         collectorPhase = .focus
+        nudgePolicy.reset()
+        focusIntervalStartedAt = nil
 
         return makeSnapshot()
     }
@@ -168,6 +181,7 @@ public actor SessionEngine {
 
         let effects = pomodoro.tick(now: now)
         try await applyPomodoroEffects(effects)
+        try await evaluateNudges()
         return makeSnapshot()
     }
 
@@ -254,6 +268,59 @@ public actor SessionEngine {
                 }
             case .sessionEnded:
                 break
+            }
+        }
+    }
+}
+
+extension SessionEngine {
+    fileprivate func evaluateNudges() async throws {
+        guard let id = sessionID else { return }
+        let now = timeSource.now
+        syncFocusInterval(now: now)
+
+        let sessionEvents = try await events.events(sessionID: id)
+        let current = sessionEvents.last
+        let allowsNudges: Bool
+        if case .focus = pomodoro.state {
+            allowsNudges = pendingDecision == .none
+        } else {
+            allowsNudges = false
+        }
+        let intervalStart = focusIntervalStartedAt ?? now
+        let sample = NudgePolicy.Sample(
+            now: now,
+            allowsNudges: allowsNudges,
+            currentLabel: current?.label,
+            activityName: current.map(NudgePolicy.activityName(for:)) ?? "",
+            intervalOffTaskSeconds: NudgePolicy.intervalOffTaskSeconds(
+                events: sessionEvents,
+                intervalStartedAt: intervalStart
+            ),
+            goal: goal ?? ""
+        )
+        for effect in nudgePolicy.evaluate(sample) {
+            switch effect {
+            case .nudge(let title, let body):
+                logger.info("Posted distraction nudge")
+                await notifier.notify(title: title, body: body)
+            }
+        }
+    }
+
+    fileprivate func syncFocusInterval(now: Date) {
+        switch pomodoro.state {
+        case .focus:
+            if focusIntervalStartedAt == nil {
+                focusIntervalStartedAt = now
+                nudgePolicy.beginFocusInterval()
+            }
+        case .paused(let from, _) where from == .focus:
+            break
+        default:
+            if focusIntervalStartedAt != nil {
+                focusIntervalStartedAt = nil
+                nudgePolicy.beginFocusInterval()
             }
         }
     }

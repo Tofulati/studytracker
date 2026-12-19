@@ -141,6 +141,44 @@ struct SessionPipelineE2ETests {
         _ = try await env.engine.endSession()
     }
 
+    @Test("typical off-task Safari past grace posts a nudge")
+    func offTaskNudgeAfterGrace() async throws {
+        let env = try await makePipelineEnv(
+            replies: [.text(#"{"label":"off_task","confidence":0.93}"#)]
+        )
+        let started = try await env.engine.startSession(
+            goal: "Review B-tree indexing",
+            timing: SessionTimingSettings(
+                focusSeconds: 180,
+                breakSeconds: 30,
+                longBreakSeconds: 45,
+                idleSeconds: 120
+            )
+        )
+        let sessionID = try #require(started.sessionID)
+        _ = try await waitForEventCount(env.labeler, sessionID: sessionID, count: 1)
+        await env.labeler.waitForPendingLabels()
+
+        env.frontmost.set(
+            FrontmostAppInfo(appName: "Safari", bundleID: "com.apple.Safari", processID: 7)
+        )
+        env.titles.set(processID: 7, title: "YouTube")
+        env.time.advance(by: StudyDefaults.pollInterval)
+        await env.clock.advance(by: .seconds(StudyDefaults.pollInterval))
+        _ = try await waitForEventCount(env.labeler, sessionID: sessionID, count: 2)
+        await env.labeler.waitForPendingLabels()
+
+        _ = try await env.engine.tick()
+        env.time.advance(by: StudyDefaults.nudgeGrace)
+        _ = try await env.engine.tick()
+
+        let notes = await env.notifier.notes
+        #expect(notes.contains { $0.0 == "Back to your goal?" })
+        #expect(notes.contains { $0.1.contains("YouTube") })
+
+        _ = try await env.engine.endSession()
+    }
+
     @Test("invalid second start is rejected while the pipeline is running")
     func secondStartRejected() async throws {
         let env = try await makePipelineEnv()
