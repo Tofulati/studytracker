@@ -122,6 +122,38 @@ struct ClassificationCacheRecord: Codable, FetchableRecord, PersistableRecord, S
     var label: String
     var source: String
     var createdTs: Int
+
+    func toDomain() throws -> ClassificationCacheEntry {
+        guard let parsedLabel = Label(rawValue: label) else {
+            throw StorageError.invalidRow("classification_cache.label=\(label)")
+        }
+        guard parsedLabel != .unknown else {
+            throw StorageError.invalidRow("classification_cache.label=\(label)")
+        }
+        guard let parsedSource = LabelSource(rawValue: source) else {
+            throw StorageError.invalidRow("classification_cache.source=\(source)")
+        }
+        guard parsedSource == .llm || parsedSource == .user else {
+            throw StorageError.invalidRow("classification_cache.source=\(source)")
+        }
+        return ClassificationCacheEntry(
+            goalHash: goalHash,
+            key: key,
+            label: parsedLabel,
+            source: parsedSource,
+            createdAt: Date(unixSeconds: createdTs)
+        )
+    }
+
+    static func from(_ entry: ClassificationCacheEntry) -> ClassificationCacheRecord {
+        ClassificationCacheRecord(
+            goalHash: entry.goalHash,
+            key: entry.key,
+            label: entry.label.rawValue,
+            source: entry.source.rawValue,
+            createdTs: entry.createdAt.unixSeconds
+        )
+    }
 }
 
 struct RuleRecord: Codable, FetchableRecord, MutablePersistableRecord, Identifiable, Sendable,
@@ -140,6 +172,47 @@ struct RuleRecord: Codable, FetchableRecord, MutablePersistableRecord, Identifia
     mutating func didInsert(_ inserted: InsertionSuccess) {
         id = inserted.rowID
     }
+
+    func toDomain() throws -> Rule {
+        guard let parsedKind = RuleKind(rawValue: kind) else {
+            throw StorageError.invalidRow("rules.kind=\(kind)")
+        }
+        guard let parsedLabel = Label(rawValue: label) else {
+            throw StorageError.invalidRow("rules.label=\(label)")
+        }
+        guard parsedLabel != .unknown else {
+            throw StorageError.invalidRow("rules.label=\(label)")
+        }
+        let parsedScope: RuleScope
+        if scope == RuleRecord.globalScope {
+            parsedScope = .global
+        } else if scope.isEmpty {
+            throw StorageError.invalidRow("rules.scope=")
+        } else {
+            parsedScope = .goal(hash: scope)
+        }
+        return Rule(
+            id: id,
+            kind: parsedKind,
+            pattern: pattern,
+            label: parsedLabel,
+            scope: parsedScope
+        )
+    }
+
+    static func scopeColumn(for scope: RuleScope) throws -> String {
+        switch scope {
+        case .global:
+            return globalScope
+        case .goal(let hash):
+            if hash.isEmpty || hash == globalScope {
+                throw StorageError.invalidWrite("rules.scope=\(hash)")
+            }
+            return hash
+        }
+    }
+
+    static let globalScope = "global"
 }
 
 struct SummaryRecord: Codable, FetchableRecord, PersistableRecord, Sendable, Equatable {

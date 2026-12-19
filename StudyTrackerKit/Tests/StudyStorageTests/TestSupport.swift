@@ -9,6 +9,8 @@ struct StorageTestHarness {
     let db: DatabaseQueue
     let sessions: SessionRepository
     let events: EventRepository
+    let cache: ClassificationCacheRepository
+    let rules: RuleRepository
 }
 
 func makeStores() throws -> StorageTestHarness {
@@ -16,7 +18,9 @@ func makeStores() throws -> StorageTestHarness {
     return StorageTestHarness(
         db: db,
         sessions: SessionRepository(db: db),
-        events: EventRepository(db: db)
+        events: EventRepository(db: db),
+        cache: ClassificationCacheRepository(db: db),
+        rules: RuleRepository(db: db)
     )
 }
 
