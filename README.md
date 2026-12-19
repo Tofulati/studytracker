@@ -65,6 +65,14 @@ Thin Xcode app target + one local Swift package. Library targets depend on `Stud
 
 **Ollama.** Classification talks to localhost only. Set `OLLAMA_URL` (default `http://localhost:11434`) and `OLLAMA_MODEL` in the Xcode scheme. There is no model name default in code; if `OLLAMA_MODEL` is unset, rule matches still label events and the LLM stage returns `unknown`.
 
+**Classifier eval (manual).** `EvalClassifier` runs `StudyTrackerKit/Tests/Fixtures/classification_cases.json` through the real rules + Ollama path with an empty cache. It is not part of CI.
+
+```bash
+OLLAMA_MODEL=llama3.2:3b swift run --package-path StudyTrackerKit EvalClassifier
+```
+
+Baseline on this fixture with the current prompt (40 cases, 18 Dec 2026): `llama3.2:3b` 65.0% (26/40); `llama3:8b-instruct-q4_K_M` 92.5% (37/40). No acceptance threshold is set yet; retune the prompt or model only after re-running this harness.
+
 **Logs.** Menu-bar Settings → **Debug log** mirrors recent ingest/session lines in the panel. System `os.Logger` output (including `debug` titles):
 
 ```bash
