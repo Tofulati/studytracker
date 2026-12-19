@@ -99,5 +99,17 @@ let package = Package(
                 .product(name: "Clocks", package: "swift-clocks"),
             ]
         ),
+        .testTarget(
+            name: "StudyIntegrationTests",
+            dependencies: [
+                "StudyCore",
+                "StudyStorage",
+                "StudyClassify",
+                "StudyLLM",
+                "StudySignals",
+                "StudySession",
+                .product(name: "Clocks", package: "swift-clocks"),
+            ]
+        ),
     ]
 )

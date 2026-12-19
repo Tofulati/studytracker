@@ -4,7 +4,7 @@
 #   ./scripts/check.sh                     # all steps (incl. build)
 #   ./scripts/check.sh --no-build          # all except build
 #   ./scripts/check.sh format lint         # only those steps
-#   ./scripts/check.sh test --coverage     # unit tests + llvm-cov report
+#   ./scripts/check.sh test --coverage     # unit, integration, pipeline E2E + llvm-cov
 # Steps: shellcheck resolve format lint boundaries test build
 # GitHub Actions runs each step as its own job (CI=true disables code signing).
 set -euo pipefail
@@ -161,7 +161,7 @@ run_coverage_report() {
 }
 
 run_test() {
-  step "Unit tests (swift test)"
+  step "Tests (swift test: unit, integration, pipeline E2E)"
   need swift "install Xcode and its command line tools"
   if [ "$COVERAGE" -eq 1 ]; then
     swift test --package-path "$PKG" --enable-code-coverage

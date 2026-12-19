@@ -75,10 +75,10 @@ log stream --predicate 'subsystem == "tofulati.StudyTracker"' --level debug
 ./scripts/check.sh                 # full gate
 ./scripts/check.sh --no-build      # faster loop (skips xcodebuild)
 ./scripts/check.sh format lint     # one or more named steps
-./scripts/check.sh test --coverage # unit tests + llvm-cov under coverage/
+./scripts/check.sh test --coverage # unit, integration, pipeline E2E + llvm-cov
 swift test --package-path StudyTrackerKit
 ```
 
-**CI.** [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs **separate jobs** on every PR and push to `main`: ShellCheck, package resolve, format, SwiftLint, import boundaries, unit tests (with a downloadable coverage artifact), and the app build. The `All CI gates` job is green only when every step succeeded—use that (or the individual jobs) for branch protection. After agent turns, [`.cursor/hooks/check-on-stop.sh`](.cursor/hooks/check-on-stop.sh) re-runs `./scripts/check.sh --no-build`.
+**CI.** [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs **separate jobs** on every PR and push to `main`: ShellCheck, package resolve, format, SwiftLint, import boundaries, tests with a downloadable coverage artifact, and the app build. The `All CI gates` job is green only when every step succeeded—use that (or the individual jobs) for branch protection. After agent turns, [`.cursor/hooks/check-on-stop.sh`](.cursor/hooks/check-on-stop.sh) re-runs `./scripts/check.sh --no-build`.
 
-**PR tests.** Logic changes in `StudyTrackerKit` must include unit tests in the same PR covering typical, edge, empty, and invalid inputs where they apply (see `AGENTS.md` and `.cursor/rules/testing-pr-coverage.mdc`).
+**PR tests.** Logic changes in `StudyTrackerKit` must include unit tests in the same PR covering typical, edge, empty, and invalid inputs where they apply (see `AGENTS.md` and `.cursor/rules/testing-pr-coverage.mdc`). Cross-module labeling and session wiring is covered by sandboxed `StudyIntegrationTests`; those tests never drive the desktop or call live Ollama.

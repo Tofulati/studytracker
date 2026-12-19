@@ -35,7 +35,7 @@ Phase 0 (toolchain and skeleton, section 15) is not a feature. It exists to prov
 - The app flags a clearly unrelated site (for example, a social media site during a database study session) within 15 seconds.
 - Ending a session produces a readable summary and a to-do list within 30 seconds on an Apple Silicon Mac with a 3B to 8B parameter model.
 - No data leaves the machine. The only network call is to `localhost` (Ollama).
-- `./scripts/check.sh` (format, lint, boundary check, unit tests, app build) passes on a clean checkout.
+- `./scripts/check.sh` (format, lint, boundary check, unit/integration/pipeline E2E tests, app build) passes on a clean checkout.
 
 ## 2. Constraints, Non-Goals and Key Decisions
 
@@ -210,6 +210,7 @@ study-tracker/
     Tests/
       StudyCoreTests/ StudyStorageTests/ StudyClassifyTests/
       StudySessionTests/ StudyLLMTests/ StudySignalsTests/
+      StudyIntegrationTests/  # sandboxed integration and pipeline E2E
       Fixtures/               # sample event logs, classification_cases.json
 ```
 
@@ -222,6 +223,8 @@ StudyCore  <-- StudyClassify
 StudyCore  <-- StudySession
 StudyCore  <-- StudyLLM
 StudyCore, StudyClassify, StudyLLM  <-- EvalClassifier
+StudyCore, StudyStorage, StudyClassify, StudyLLM, StudySignals, StudySession
+    <-- StudyIntegrationTests   (test-only composition root)
 
 App target  -->  every target above   (the only place they are wired together)
 ```
@@ -887,9 +890,12 @@ Most of the system is pure logic that can be tested automatically with fake inpu
 | Level | What | Tools | Automated? |
 | --- | --- | --- | --- |
 | Unit | Pomodoro state machine, event merge, rule matching, cache key normalization, digest builder, JSON parsing of model output | Swift Testing (`swift test`) | Yes |
-| Integration | Collector with fake signal sources writing to an in-memory GRDB database, classifier with a stubbed Ollama client, summarizer end to end with a stubbed client | Swift Testing, in-memory `DatabaseQueue`, hand-written fakes | Yes |
+| Integration | Collector with fake signal sources writing to an in-memory GRDB database, classifier with a stubbed Ollama client, `EventLabeler` writing labels through real repositories | Swift Testing, in-memory `DatabaseQueue`, hand-written fakes | Yes |
+| Pipeline E2E | `SessionEngine` + collector + labeler + in-memory GRDB, still with fake signals and a stubbed Ollama client | Swift Testing, `TestClock`, in-memory `DatabaseQueue` | Yes |
 | LLM behavior | Real Ollama on a fixed set of labeled examples | `swift run EvalClassifier`, run manually | Semi (needs Ollama) |
 | macOS signals | Real frontmost app, titles, idle, permissions | Manual checklist, signed app launched from Xcode or `open` | No |
+
+Automated integration and pipeline E2E tests live in `StudyIntegrationTests`. They are sandboxed: in-memory SQLite, fake frontmost app / titles / idle / permissions, and stubbed `OllamaChatting`. Pipeline E2E also uses `TestClock`. They must not launch the app, drive the menu bar, switch the user's apps, call live Ollama, or touch Accessibility, the camera, or the screen. Those remain the manual checklist.
 
 ### Must-have unit tests
 
@@ -948,7 +954,7 @@ Create `StudyTrackerKit/Tests/Fixtures/classification_cases.json` with 30 to 50 
 - Test doubles are hand-written fakes behind the protocols in `StudyCore`. No mocking library.
 - Time: pass fixed `Date` values to pure code, and use `swift-clocks`' `TestClock` for the collector loop.
 - Database tests use an in-memory GRDB `DatabaseQueue` and run the real migrations, so migration bugs show up in tests.
-- Unit tests never touch the network, the camera, or any permission-gated API.
+- Unit, integration, and pipeline E2E tests never touch the network, the camera, the screen, the menu bar, or any permission-gated API. Live Ollama and real macOS signals stay manual.
 - A bug fix starts with a failing test that reproduces it.
 - CI runs each gate (`shellcheck`, resolve, format, lint, boundaries, tests+coverage, build) as its own job so failures and coverage are attributable; `./scripts/check.sh` remains the local one-shot entry point and accepts individual step names.
 
@@ -1116,7 +1122,7 @@ Stop and ask the developer instead of guessing when: a requirement is ambiguous,
 ### Definition of done for any task
 
 1. Code written and explained.
-2. Unit tests added or updated and passing (`swift test --package-path StudyTrackerKit`).
+2. Unit, integration, and pipeline E2E tests added or updated and passing (`swift test --package-path StudyTrackerKit`).
 3. `./scripts/check.sh` passes: format, lint, boundary check, tests and app build.
 4. Behavior verified manually where the manual checklist (section 14) applies.
 5. Logging added at the right levels, with sensitive content only at `debug` and marked private.

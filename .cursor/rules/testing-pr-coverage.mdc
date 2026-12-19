@@ -5,7 +5,7 @@ alwaysApply: true
 
 # Testing on every PR
 
-Any PR that adds or changes logic in `StudyTrackerKit` must ship unit tests in the **same PR**. Thin `StudySignals` system wrappers stay manual (spec §14); everything else that can be faked must be tested.
+Any PR that adds or changes logic in `StudyTrackerKit` must ship unit tests in the **same PR**. Thin `StudySignals` system wrappers stay manual (spec §14); everything else that can be faked must be tested. Cross-module wiring belongs in sandboxed `StudyIntegrationTests` (in-memory GRDB, fake signals, stubbed Ollama). Those tests must not launch the app, drive the menu bar, or call live Ollama.
 
 ## Case matrix (required)
 
