@@ -114,7 +114,11 @@ final class MutableTimeSource: TimeSource, @unchecked Sendable {
 }
 
 actor SilentNotifier: UserNotifying {
-    func notify(title: String, body: String) async {}
+    private(set) var notes: [(String, String)] = []
+
+    func notify(title: String, body: String) async {
+        notes.append((title, body))
+    }
 }
 
 struct OpenSleepSignal: SleepSignalProviding {
@@ -154,6 +158,7 @@ struct PipelineEnv {
     let time: MutableTimeSource
     let clock: TestClock<Duration>
     let client: StubOllama
+    let notifier: SilentNotifier
 }
 
 func makeLabelingEnv(
@@ -233,17 +238,16 @@ func makePipelineEnv(
     let rawEvents = EventRepository(db: db)
     let client = StubOllama(replies: replies)
     let time = MutableTimeSource(Date(unixSeconds: 2_000_000_000))
-    let classifier = Classifier(
-        ruleStore: RuleRepository(db: db),
-        cache: ClassificationCacheRepository(db: db),
-        llm: LLMClassifier(
+    let labeler = EventLabeler(
+        inner: rawEvents,
+        sessions: sessions,
+        classifier: stubClassifier(
+            ruleStore: RuleRepository(db: db),
+            cache: ClassificationCacheRepository(db: db),
             client: client,
-            model: "stub",
-            promptMessages: Prompts.classificationMessages
-        ),
-        timeSource: time
+            time: time
+        )
     )
-    let labeler = EventLabeler(inner: rawEvents, sessions: sessions, classifier: classifier)
     let frontmost = MutableFrontmost(
         FrontmostAppInfo(appName: "Xcode", bundleID: "com.apple.dt.Xcode", processID: 42)
     )
@@ -259,13 +263,14 @@ func makePipelineEnv(
         clock: clock,
         sleepSignal: OpenSleepSignal()
     )
+    let notifier = SilentNotifier()
     let engine = SessionEngine(
         sessions: sessions,
         events: labeler,
         timeSource: time,
         idleTime: FixedIdle(seconds: 0),
         collector: collector,
-        notifier: SilentNotifier()
+        notifier: notifier
     )
     return PipelineEnv(
         engine: engine,
@@ -275,7 +280,26 @@ func makePipelineEnv(
         titles: titles,
         time: time,
         clock: clock,
-        client: client
+        client: client,
+        notifier: notifier
+    )
+}
+
+func stubClassifier(
+    ruleStore: RuleRepository,
+    cache: ClassificationCacheRepository,
+    client: StubOllama,
+    time: MutableTimeSource
+) -> Classifier {
+    Classifier(
+        ruleStore: ruleStore,
+        cache: cache,
+        llm: LLMClassifier(
+            client: client,
+            model: "stub",
+            promptMessages: Prompts.classificationMessages
+        ),
+        timeSource: time
     )
 }
 

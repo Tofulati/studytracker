@@ -549,7 +549,7 @@ The pomodoro timer is a finite state machine with no I/O, which makes it the eas
 
 1. **Start session:** create a `sessions` row, start the collector, start the pomodoro in `FOCUS`.
 2. **On phase change:** update the `phase` that the collector stamps on new events, show a notification ("Focus complete, take 5 minutes"), and increment `cycles_done` when a focus interval completes.
-3. **On new labeled event:** if the phase is `FOCUS` and the label is `off_task`, start a **distraction timer**. A nudge fires only if off-task activity persists past a grace period (default 30 seconds) or accumulates beyond a threshold within the interval. Brief glances at other apps are normal and must not trigger nudges.
+3. **On new labeled event:** if the phase is `FOCUS` and the label is `off_task`, start a **distraction timer**. A nudge fires only if off-task activity persists past a grace period (default 30 seconds) or accumulates to 90 seconds of off-task time within the current focus interval. Brief glances at other apps are normal and must not trigger nudges.
 4. **Idle handling:** if idle time exceeds the threshold, mark events `idle` and auto-pause the timer. On return, show a prompt: "Resume, or end session?"
 5. **Sleep and wake:** on sleep, pause. On wake, ask before resuming.
 6. **End session:** close the open event, set `ended_ts`, cancel the collector task, and start the summarizer as an `async` task.
@@ -561,6 +561,7 @@ Nudges are the part users will resent if done badly, so the policy is deliberate
 - No nudge during breaks, pauses or idle time.
 - At most one nudge every 2 minutes.
 - Grace period before the first nudge (30 seconds default, configurable).
+- Accumulation threshold: 90 seconds of off-task time in the current focus interval.
 - Nudge text is neutral and short ("You've been on reddit.com for 45s. Back to: Review B-tree indexing?"), delivered as a notification, never a modal dialog.
 - A menu action, "This is on task," lets the user correct a wrong label, which writes to the cache with `source = 'user'` (section 9).
 
