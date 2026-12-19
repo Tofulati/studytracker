@@ -27,7 +27,7 @@ StudyTracker.xcodeproj      # created and edited in Xcode only
 StudyTracker/               # app target: thin SwiftUI glue and the composition root
 StudyTrackerKit/            # local Swift package: all testable logic
   Sources/StudyCore  StudyStorage  StudySignals  StudyClassify  StudySession  StudyLLM  EvalClassifier
-  Tests/...
+  Tests/...  StudyIntegrationTests (sandboxed integration + pipeline E2E)
 ```
 
 Dependency direction: every library target depends on `StudyCore`. `StudyStorage` also depends on GRDB. No library target depends on another library target. The app target wires everything together in `AppEnvironment.swift`. Full details are in spec section 4.
@@ -40,8 +40,8 @@ Run these from the repository root. Project and scheme names below are the inten
 | --- | --- |
 | Run every gate (do this before saying a task is done) | `./scripts/check.sh` |
 | One gate (same steps CI runs as separate jobs) | `./scripts/check.sh format` (also: `shellcheck`, `resolve`, `lint`, `boundaries`, `test`, `build`) |
-| Unit tests | `swift test --package-path StudyTrackerKit` |
-| Unit tests + coverage report | `./scripts/check.sh test --coverage` |
+| Unit, integration, and pipeline E2E tests | `swift test --package-path StudyTrackerKit` |
+| Tests + coverage report | `./scripts/check.sh test --coverage` |
 | Format in place | `swift format --in-place --recursive StudyTrackerKit/Sources StudyTrackerKit/Tests StudyTracker` |
 | Format check | `swift format lint --strict --recursive StudyTrackerKit/Sources StudyTrackerKit/Tests StudyTracker` |
 | Lint | `swiftlint --strict` |
@@ -129,6 +129,7 @@ Adding any other dependency, or using an approved one in a new target, requires 
 - Database tests use an in-memory GRDB `DatabaseQueue` and run the real migrations.
 - Time-dependent tests use fixed `Date` values or swift-clocks' `TestClock`. Never `sleep` in a test.
 - Unit tests never touch the network, the camera, the screen or any permission-gated API.
+- Integration and pipeline E2E tests live in `StudyIntegrationTests`. They wire real kit modules with in-memory GRDB, fake signals and a stubbed Ollama client. They must not launch the app, drive the UI, switch apps, or call live Ollama.
 - Bug fixes start with a failing test.
 - Code that cannot be unit tested (system API calls) is kept thin, isolated in `StudySignals`, and covered by the manual checklist in spec section 14.
 
@@ -163,7 +164,7 @@ Ask concisely. Prefer one focused question, give your proposed default, and say 
 ## Definition of done
 
 1. Code written and explained.
-2. Unit tests added or updated and passing, including typical / edge / empty / invalid cases for new behavior.
+2. Unit, integration, and pipeline E2E tests added or updated and passing, including typical / edge / empty / invalid cases for new behavior.
 3. `./scripts/check.sh` passes (or the equivalent per-step CI jobs).
 4. Manual checklist items (spec section 14) verified where they apply, or listed for the developer to verify.
 5. Logging added at the right levels.
